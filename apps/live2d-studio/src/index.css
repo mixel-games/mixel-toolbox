@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Mixel Obsidian Atelier — Aligned with Mixel Official Design Tokens
+   Dark:  Pure neutral Obsidian Ink (#08090a..#202325) + Warm Pearl (#f5f2ea)
+          + Champagne Gold (#e4cfa9) + Prism Smoke Glass
+   Light: Paper-White (#f6f7f3 / #ffffff) + Obsidian Primary (#111316)
+   ========================================================================== */
+
+:root {
+  --mx-bg: #f4f5f1;
+  --mx-bg-soft: #eceee8;
+  --mx-surface: #ffffff;
+  --mx-surface-raised: #ffffff;
+  --mx-surface-muted: #eef0ea;
+  --mx-border: rgba(17, 19, 22, 0.1);
+  --mx-border-strong: rgba(17, 19, 22, 0.18);
+  --mx-text: #111316;
+  --mx-text-muted: #5a6069;
+  --mx-text-faint: #7c828c;
+  --mx-pearl: #111316;
+  --mx-pearl-ink: #f5f2ea;
+  --mx-champagne: #9c7941;
+  --mx-champagne-soft: rgba(156, 121, 65, 0.12);
+  --mx-glass: rgba(255, 255, 255, 0.84);
+  --mx-glass-dense: rgba(255, 255, 255, 0.94);
+  --mx-prism: linear-gradient(127deg, rgba(46, 170, 126, 0.4), transparent 44% 66%, rgba(186, 146, 72, 0.34));
+  --mx-shadow: 0 20px 50px -24px rgba(17, 19, 22, 0.22);
+}
+
+.dark {
+  --mx-bg: #08090a;
+  --mx-bg-soft: #0c0d0e;
+  --mx-surface: #121415;
+  --mx-surface-raised: #17191a;
+  --mx-surface-muted: #202325;
+  --mx-border: rgba(230, 232, 236, 0.09);
+  --mx-border-strong: rgba(230, 232, 236, 0.17);
+  --mx-text: #ecedef;
+  --mx-text-muted: #9a9c9f;
+  --mx-text-faint: #74777c;
+  --mx-pearl: #f5f2ea;
+  --mx-pearl-ink: #111316;
+  --mx-champagne: #e4cfa9;
+  --mx-champagne-soft: rgba(228, 207, 169, 0.13);
+  --mx-glass: rgba(18, 20, 21, 0.82);
+  --mx-glass-dense: rgba(14, 16, 17, 0.92);
+  --mx-prism: linear-gradient(127deg, rgba(107, 217, 177, 0.48), transparent 42% 66%, rgba(245, 219, 121, 0.38));
+  --mx-shadow: inset 0 1px 0 rgba(242, 248, 255, 0.06), 0 24px 60px -24px rgba(0, 0, 0, 0.82);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--mx-bg);
+  color: var(--mx-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-num {
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Mixel Obsidian Smoke Glass Surfaces */
+.mx-glass {
+  background: var(--mx-glass);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--mx-border);
+  box-shadow: var(--mx-shadow);
+}
+
+.mx-glass-dense {
+  background: var(--mx-glass-dense);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid var(--mx-border-strong);
+  box-shadow: var(--mx-shadow);
+}
+
+.mx-surface {
+  background-color: var(--mx-surface);
+  border-color: var(--mx-border);
+}
+
+.mx-surface-raised {
+  background-color: var(--mx-surface-raised);
+  border-color: var(--mx-border);
+}
+
+.mx-btn-pearl {
+  background-color: var(--mx-pearl);
+  color: var(--mx-pearl-ink);
+  transition: transform 140ms ease, filter 140ms ease, opacity 140ms ease;
+}
+
+.mx-btn-pearl:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.mx-btn-pearl:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.mx-btn-ghost {
+  background-color: var(--mx-surface-raised);
+  color: var(--mx-text);
+  border: 1px solid var(--mx-border);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.mx-btn-ghost:hover:not(:disabled) {
+  background-color: var(--mx-surface-muted);
+  border-color: var(--mx-border-strong);
+}
+
+.mx-chip-active {
+  background-color: var(--mx-champagne-soft);
+  color: var(--mx-champagne);
+  border-color: rgba(228, 207, 169, 0.42);
+}
+
+/* Stage Backdrops */
+.bg-stage-ink {
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 34%, rgba(228, 207, 169, 0.07) 0%, transparent 62%),
+    radial-gradient(circle at 50% 42%, #191c1f 0%, #101214 54%, #08090a 100%);
+}
+
+.bg-stage-paper {
+  background: radial-gradient(circle at 50% 38%, #fbfaf7 0%, #f1eee7 62%, #e4dfd4 100%);
+}
+.dark .bg-stage-paper {
+  background:
+    radial-gradient(ellipse 64% 55% at 50% 34%, rgba(228, 207, 169, 0.06) 0%, transparent 64%),
+    radial-gradient(circle at 50% 40%, #181a1d 0%, #0f1113 58%, #08090a 100%);
+}
+
+.bg-stage-grid {
+  background-color: #f3f4ef;
+  background-image:
+    linear-gradient(45deg, #e5e7df 25%, transparent 25%),
+    linear-gradient(-45deg, #e5e7df 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e5e7df 75%),
+    linear-gradient(-45deg, transparent 75%, #e5e7df 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+}
+.dark .bg-stage-grid {
+  background-color: #101214;
+  background-image:
+    linear-gradient(45deg, #181b1e 25%, transparent 25%),
+    linear-gradient(-45deg, #181b1e 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #181b1e 75%),
+    linear-gradient(-45deg, transparent 75%, #181b1e 75%);
+}
+
+.bg-stage-chroma {
+  background: #00d62b;
+}
+
+.checker-thumb {
+  background-color: #f0f1ec;
+  background-image:
+    linear-gradient(45deg, #dfe2da 25%, transparent 25%),
+    linear-gradient(-45deg, #dfe2da 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #dfe2da 75%),
+    linear-gradient(-45deg, transparent 75%, #dfe2da 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+.dark .checker-thumb {
+  background-color: #141618;
+  background-image:
+    linear-gradient(45deg, #1e2124 25%, transparent 25%),
+    linear-gradient(-45deg, #1e2124 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #1e2124 75%),
+    linear-gradient(-45deg, transparent 75%, #1e2124 75%);
+}
+
+/* Custom Range Input matching Mixel Champagne Track */
+input[type="range"].mx-range {
+  accent-color: var(--mx-champagne);
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(154, 156, 159, 0.25);
+  border-radius: 999px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}

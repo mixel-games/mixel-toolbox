@@ -1,0 +1,55 @@
+{
+  "name": "mixel-toolbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Open-source zero-SDK WebGL2 Live2D Studio & AI character creator toolbox by Mixel — top-down eyelid curtain blinking, offline ARKit 52 privacy face tracking, OpenRouter BYOK auto-rigging, modular dress-up, and 1-click H5/OBS export.",
+  "homepage": "https://mixel.games/tools/live2d",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mixel-games/mixel-toolbox.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mixel-games/mixel-toolbox/issues"
+  },
+  "keywords": [
+    "live2d",
+    "vtuber",
+    "webgl2",
+    "ai-character",
+    "openrouter",
+    "mediapipe",
+    "arkit",
+    "face-tracking",
+    "anime",
+    "rigging",
+    "html5-games",
+    "game-dev",
+    "creator-tools",
+    "cloudflare-workers",
+    "mixel"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @mixel/live2d-studio",
+    "dev:cf": "npm run build -w @mixel/live2d-studio && wrangler dev",
+    "build": "npm run build -w @mixel/live2d-studio",
+    "preview": "npm run preview -w @mixel/live2d-studio",
+    "typecheck": "npm run typecheck -w @mixel/live2d-engine && npm run typecheck -w @mixel/live2d-tracker && npm run typecheck -w @mixel/live2d-creator && npm run typecheck -w @mixel/live2d-rig-cli && npm run typecheck -w @mixel/live2d-studio",
+    "test": "node --import tsx --test packages/live2d-engine/test/*.test.ts packages/live2d-creator/test/*.test.ts packages/live2d-rig-cli/test/*.test.ts",
+    "deploy:cf": "npm run build && wrangler deploy",
+    "rig:pack": "node packages/live2d-rig-cli/src/cli.mjs"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.17.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

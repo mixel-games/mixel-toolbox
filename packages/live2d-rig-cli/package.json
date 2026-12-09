@@ -1,0 +1,16 @@
+{
+  "name": "@mixel/live2d-rig-cli",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mixel-rig": "./src/cli.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "pngjs": "^7.0.0"
+  }
+}
