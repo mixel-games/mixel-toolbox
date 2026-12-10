@@ -21,6 +21,7 @@ import {
   computeNearestAspectRatio,
   localSmartDecompose,
 } from '@mixel/live2d-creator';
+import { fmt, type StudioStrings } from '../i18n/translations';
 import {
   decomposeCharacterStreamApi,
   generateCharacterApi,
@@ -28,10 +29,10 @@ import {
   getStoredApiConfig,
   isHostedCreditsConnected,
   MIXEL_CREDITS_ESTIMATES,
-  PROVIDER_CATALOG,
 } from '../services/api';
 
 interface CreatorWorkbenchModalProps {
+  t: StudioStrings;
   open: boolean;
   onClose: () => void;
   onOpenProviderSettings: () => void;
@@ -39,30 +40,8 @@ interface CreatorWorkbenchModalProps {
   initialImageUrl?: string | null;
 }
 
-const STYLE_CHIPS = [
-  {
-    label: '赛博银发看板娘',
-    prompt:
-      '银紫渐变长双马尾二次元少女，蓝紫宝石大眼，学院机能短夹克配发光折纸挂饰，纯白背景正面居中站姿',
-  },
-  {
-    label: '暗夜哥特蔷薇御姐',
-    prompt:
-      '暗红长直发哥特御姐，酒红瞳孔，丝绒蕾丝露肩束腰礼服，银十字锁骨链，精致日系赛璐璐插画正面居中',
-  },
-  {
-    label: '绯樱和风巫女',
-    prompt:
-      '黑长直姬发式和风少女，琥珀金眼眸，赤金刺绣露肩振袖，发间彼岸花发钗，日系高端手办质感正面立绘',
-  },
-  {
-    label: '星海精灵魔法师',
-    prompt:
-      '浅金波浪卷发精灵少女，碧蓝星光眼眸，白金圣女轻纱礼服与星辰发冠，清透日系二次元立绘正面居中',
-  },
-];
-
 export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
+  t,
   open,
   onClose,
   onOpenProviderSettings,
@@ -70,11 +49,11 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
   initialImageUrl,
 }) => {
   const [sourceTab, setSourceTab] = useState<'upload' | 'generate'>('upload');
-  const [prompt, setPrompt] = useState(STYLE_CHIPS[0].prompt);
+  const [prompt, setPrompt] = useState(t.creatorStyleChips[0]?.prompt || '');
   const [aspectRatio, setAspectRatio] = useState<'3:4' | '2:3' | '1:1'>('3:4');
   const [imageSize, setImageSize] = useState<'1K' | '2K'>('1K');
   const [sourceImageUrl, setSourceImageUrl] = useState<string | null>(initialImageUrl || null);
-  const [charName, setCharName] = useState('原创 Live2D 角色');
+  const [charName, setCharName] = useState(t.creatorDefaultCharName);
   const [rigMode, setRigMode] = useState<'local' | 'fast-ai' | 'pro-ai'>('local');
   const [removeBgFirst, setRemoveBgFirst] = useState(false);
 
@@ -92,15 +71,19 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
       setSourceImageUrl(initialImageUrl);
       setSourceTab('upload');
     }
+    if (open && !sourceImageUrl) {
+      setPrompt((curr) => curr || t.creatorStyleChips[0]?.prompt || '');
+      setCharName((curr) => curr || t.creatorDefaultCharName);
+    }
     if (!open) {
       abortRef.current?.abort();
     }
-  }, [open, initialImageUrl]);
+  }, [open, initialImageUrl, sourceImageUrl, t.creatorDefaultCharName, t.creatorStyleChips]);
 
   if (!open) return null;
 
   const cfg = getStoredApiConfig();
-  const providerMeta = PROVIDER_CATALOG[cfg.provider];
+  const providerMeta = t.providers[cfg.provider];
   const hostedReady = isHostedCreditsConnected();
   const host = getHostBridge();
   const hasRemoteReady =
@@ -131,7 +114,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
       setSourceImageUrl(res.imageUrl);
       setPreviewParts([]);
     } catch (err: any) {
-      setError(err?.message || 'AI 生图失败，请检查通道与积分配置');
+      setError(err?.message || t.toastImportFailed);
     } finally {
       setGeneratingArt(false);
     }
@@ -139,7 +122,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
 
   const handleRunDecompose = async () => {
     if (!sourceImageUrl) {
-      setError('请先上传角色立绘，或用左侧 AI 生成一张正面角色立绘。');
+      setError(t.creatorNeedImageError);
       return;
     }
 
@@ -148,13 +131,12 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
     setPreviewParts([]);
 
     try {
-      // 1) Zero-Key / Zero-Credit Instant Local Decomposer
       if (rigMode === 'local') {
-        setProgress({ step: 1, total: 2, message: '本地零成本视觉引擎正在切分头部、五官与身体轮廓...' });
-        const model = await localSmartDecompose(sourceImageUrl, charName.trim() || '本地快拆角色');
+        setProgress({ step: 1, total: 2, message: t.creatorLocalStep1 });
+        const model = await localSmartDecompose(sourceImageUrl, charName.trim() || t.creatorDefaultCharName);
         model.tier = 'quick';
-        model.subtitle = `${model.parts.length}层零成本本地快拆 · 实时 2.5D 物理`;
-        setProgress({ step: 2, total: 2, message: `已完成 ${model.parts.length} 层本地拆件！` });
+        model.subtitle = `${model.parts.length} ${t.layersUnit} · ${t.creatorTierLocalTitle}`;
+        setProgress({ step: 2, total: 2, message: fmt(t.creatorLocalStep2, { count: model.parts.length }) });
         onModelCreated(model);
         onClose();
         return;
@@ -164,13 +146,12 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
         const el = new Image();
         el.crossOrigin = 'anonymous';
         el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error('无法读取源图像尺寸'));
+        el.onerror = () => reject(new Error('Unable to read image dimensions'));
         el.src = sourceImageUrl;
       });
       const w = img.naturalWidth || 864;
       const h = img.naturalHeight || 1152;
 
-      // 2) Cloud AI Decomposition (Mixel Credits Gateway or OpenRouter/Google BYOK)
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       const detectedRatio = computeNearestAspectRatio(w, h);
@@ -179,7 +160,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
       setProgress({
         step: 0,
         total: apiMode === 'native-layered' ? 7 : 13,
-        message: '正在连接 AI 拆层管线...',
+        message: t.creatorConnectingPipeline,
       });
 
       const res = await decomposeCharacterStreamApi(
@@ -194,7 +175,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
           setProgress({
             step: ev.step || 0,
             total: ev.totalSteps || (apiMode === 'native-layered' ? 7 : 13),
-            message: ev.message || '处理中...',
+            message: ev.message || t.creatorSplitting,
           });
           if (ev.part) {
             setPreviewParts((prev) => [...prev, ev.part!]);
@@ -205,8 +186,8 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
 
       const model: AvatarModel = {
         id: `mixel_ai_${Date.now().toString(36)}`,
-        name: charName.trim() || 'AI 精雕角色',
-        subtitle: `${res.parts.length}层 AI 拆件 · ${providerMeta.shortLabel}`,
+        name: charName.trim() || t.creatorDefaultCharName,
+        subtitle: `${res.parts.length} ${t.layersUnit} · ${providerMeta.shortLabel}`,
         sourceImageUrl: res.cleanSourceUrl || sourceImageUrl,
         width: w,
         height: h,
@@ -220,7 +201,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
       onClose();
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        setError(err?.message || '拆层失败，请重试或切换为「本地零成本快拆」');
+        setError(err?.message || t.toastImportFailed);
       }
     } finally {
       setDecomposing(false);
@@ -228,21 +209,28 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
     }
   };
 
+  const estimatedCredits =
+    (rigMode === 'fast-ai'
+      ? MIXEL_CREDITS_ESTIMATES.decomposeFast
+      : MIXEL_CREDITS_ESTIMATES.decomposePro) +
+    (removeBgFirst ? MIXEL_CREDITS_ESTIMATES.removeBackground : 0);
+
   const activeCostLabel =
     rigMode === 'local'
-      ? '免费 · 0 积分'
+      ? t.creatorFreeZeroCredits
       : cfg.provider === 'mixel-credits'
-      ? `约 ${
-          (rigMode === 'fast-ai'
-            ? MIXEL_CREDITS_ESTIMATES.decomposeFast
-            : MIXEL_CREDITS_ESTIMATES.decomposePro) +
-          (removeBgFirst ? MIXEL_CREDITS_ESTIMATES.removeBackground : 0)
-        } 积分`
+      ? fmt(t.creatorCreditsApprox, { cost: estimatedCredits })
       : `${providerMeta.shortLabel} BYOK`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-3 sm:p-5">
-      <div className="mx-glass-dense w-full max-w-5xl rounded-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-3 sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        className="mx-glass-dense w-full max-w-5xl rounded-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Top Bar */}
         <div className="px-5 py-3.5 border-b border-[var(--mx-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -250,12 +238,8 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
               <Wand2 className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[var(--mx-text)]">
-                Mixel Live2D 角色工坊
-              </h2>
-              <p className="text-[11px] text-[var(--mx-text-muted)]">
-                单张静态立绘或提示词，一键拆解为支持帘幕眨眼、果冻眼与 2.5D 物理的可动模型
-              </p>
+              <h2 className="text-sm font-semibold text-[var(--mx-text)]">{t.creatorTitle}</h2>
+              <p className="text-[11px] text-[var(--mx-text-muted)]">{t.creatorSubtitle}</p>
             </div>
           </div>
 
@@ -263,7 +247,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
             <button
               type="button"
               onClick={onOpenProviderSettings}
-              className="px-2.5 py-1.5 rounded-lg mx-btn-ghost text-[11px] font-medium inline-flex items-center gap-1.5"
+              className="px-2.5 py-1.5 rounded-lg mx-btn-ghost text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               {cfg.provider === 'mixel-credits' ? (
                 <Coins className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
@@ -273,17 +257,17 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
               <span>
                 {cfg.provider === 'mixel-credits'
                   ? hostedReady && host?.user
-                    ? `Mixel 积分 · ${host.user.aiCreditsBalance}`
-                    : 'Mixel 积分（未挂载）'
+                    ? `${t.providerPillCredits} · ${host.user.aiCreditsBalance}`
+                    : t.providerPillCredits
                   : hasRemoteReady
-                  ? `${providerMeta.shortLabel} 已就绪`
-                  : '配置 AI 通道'}
+                  ? `${providerMeta.shortLabel} · ${t.providerPillReady}`
+                  : t.providerPillSetup}
               </span>
             </button>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)]"
-              aria-label="关闭"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)] cursor-pointer"
+              aria-label={t.closeLabel}
             >
               <X className="w-4 h-4" />
             </button>
@@ -298,36 +282,38 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSourceTab('upload')}
-                className={`py-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition ${
+                className={`py-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   sourceTab === 'upload'
                     ? 'mx-btn-pearl'
                     : 'text-[var(--mx-text-muted)] hover:text-[var(--mx-text)]'
                 }`}
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>上传本地立绘</span>
+                <span>{t.creatorUploadTab}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSourceTab('generate')}
-                className={`py-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition ${
+                className={`py-2 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   sourceTab === 'generate'
                     ? 'mx-btn-pearl'
                     : 'text-[var(--mx-text-muted)] hover:text-[var(--mx-text)]'
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>AI 文生立绘</span>
+                <span>{t.creatorGenerateTab}</span>
               </button>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-medium text-[var(--mx-text-muted)]">角色名称</label>
+              <label className="text-[11px] font-medium text-[var(--mx-text-muted)]">
+                {t.creatorCharNameLabel}
+              </label>
               <input
                 type="text"
                 value={charName}
                 onChange={(e) => setCharName(e.target.value)}
-                placeholder="给新角色起个名字..."
+                placeholder={t.creatorCharNamePlaceholder}
                 className="w-full rounded-xl px-3 py-2 text-xs bg-[var(--mx-bg-soft)] border border-[var(--mx-border-strong)] text-[var(--mx-text)] focus:outline-none focus:border-[var(--mx-champagne)]"
               />
             </div>
@@ -356,17 +342,13 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                 <div className="w-11 h-11 mx-auto rounded-2xl bg-[var(--mx-surface-raised)] border border-[var(--mx-border)] flex items-center justify-center text-[var(--mx-champagne)]">
                   <ImagePlus className="w-5 h-5" />
                 </div>
-                <div className="text-xs font-medium text-[var(--mx-text)]">
-                  点击或拖拽 PNG / WebP / JPG 立绘到这里
-                </div>
-                <p className="text-[11px] text-[var(--mx-text-muted)] leading-relaxed">
-                  推荐正面居中、平视镜头、纯色或透明背景的二次元角色立绘，拆层精度最高。
-                </p>
+                <div className="text-xs font-medium text-[var(--mx-text)]">{t.creatorDropTitle}</div>
+                <p className="text-[11px] text-[var(--mx-text-muted)] leading-relaxed">{t.creatorDropHint}</p>
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-1.5">
-                  {STYLE_CHIPS.map((chip) => (
+                  {t.creatorStyleChips.map((chip) => (
                     <button
                       key={chip.label}
                       type="button"
@@ -374,7 +356,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                         setPrompt(chip.prompt);
                         setCharName(chip.label);
                       }}
-                      className="px-2.5 py-1 rounded-full text-[10px] bg-[var(--mx-surface-raised)] border border-[var(--mx-border)] text-[var(--mx-text-muted)] hover:text-[var(--mx-champagne)] hover:border-[rgba(228,207,169,0.4)] transition"
+                      className="px-2.5 py-1 rounded-full text-[10px] bg-[var(--mx-surface-raised)] border border-[var(--mx-border)] text-[var(--mx-text-muted)] hover:text-[var(--mx-champagne)] hover:border-[rgba(228,207,169,0.4)] transition cursor-pointer"
                     >
                       {chip.label}
                     </button>
@@ -384,19 +366,19 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                   rows={4}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="描述发型、瞳色、服装风格、配件..."
+                  placeholder={t.creatorPromptPlaceholder}
                   className="w-full rounded-xl p-3 text-xs bg-[var(--mx-bg-soft)] border border-[var(--mx-border-strong)] text-[var(--mx-text)] focus:outline-none focus:border-[var(--mx-champagne)] resize-none leading-relaxed"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[var(--mx-text-muted)]">画幅比例</span>
+                    <span className="text-[10px] text-[var(--mx-text-muted)]">{t.creatorAspectRatio}</span>
                     <div className="grid grid-cols-3 gap-1">
                       {(['3:4', '2:3', '1:1'] as const).map((r) => (
                         <button
                           key={r}
                           type="button"
                           onClick={() => setAspectRatio(r)}
-                          className={`py-1.5 rounded-lg text-[11px] font-mono-num border ${
+                          className={`py-1.5 rounded-lg text-[11px] font-mono-num border cursor-pointer ${
                             aspectRatio === r
                               ? 'mx-chip-active'
                               : 'border-[var(--mx-border)] text-[var(--mx-text-muted)]'
@@ -408,14 +390,14 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[var(--mx-text-muted)]">分辨率</span>
+                    <span className="text-[10px] text-[var(--mx-text-muted)]">{t.creatorResolution}</span>
                     <div className="grid grid-cols-2 gap-1">
                       {(['1K', '2K'] as const).map((sz) => (
                         <button
                           key={sz}
                           type="button"
                           onClick={() => setImageSize(sz)}
-                          className={`py-1.5 rounded-lg text-[11px] font-mono-num border ${
+                          className={`py-1.5 rounded-lg text-[11px] font-mono-num border cursor-pointer ${
                             imageSize === sz
                               ? 'mx-chip-active'
                               : 'border-[var(--mx-border)] text-[var(--mx-text-muted)]'
@@ -431,25 +413,19 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                   type="button"
                   onClick={handleGenerateArt}
                   disabled={generatingArt || !hasRemoteReady}
-                  className="w-full py-2.5 rounded-xl mx-btn-pearl text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45"
+                  className="w-full py-2.5 rounded-xl mx-btn-pearl text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
                 >
-                  {generatingArt ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-4 h-4" />
-                  )}
+                  {generatingArt ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                   <span>
                     {generatingArt
-                      ? '正在生成正面标准立绘...'
+                      ? t.creatorGeneratingArt
                       : cfg.provider === 'mixel-credits'
-                      ? `AI 生成立绘（约 ${MIXEL_CREDITS_ESTIMATES.generateCharacter} 积分）`
-                      : `使用 ${providerMeta.shortLabel} 生成立绘`}
+                      ? fmt(t.creatorGenerateCredits, { cost: MIXEL_CREDITS_ESTIMATES.generateCharacter })
+                      : fmt(t.creatorGenerateByok, { provider: providerMeta.shortLabel })}
                   </span>
                 </button>
                 {!hasRemoteReady && (
-                  <p className="text-[11px] text-[var(--mx-champagne)]">
-                    需先点击右上角「配置 AI 通道」接入 OpenRouter / Google Key，或在 mixel.games/tools 登录使用积分。
-                  </p>
+                  <p className="text-[11px] text-[var(--mx-champagne)]">{t.creatorNeedChannelHint}</p>
                 )}
               </div>
             )}
@@ -457,20 +433,17 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
 
           {/* Right Column: Preview & Rigging Pipeline */}
           <div className="lg:col-span-7 p-5 flex flex-col gap-4">
-            {/* Live Preview Canvas */}
             <div className="relative rounded-2xl border border-[var(--mx-border)] checker-thumb h-56 sm:h-64 flex items-center justify-center overflow-hidden">
               {sourceImageUrl ? (
                 <img
                   src={sourceImageUrl}
-                  alt="角色源图预览"
+                  alt={charName}
                   className="max-h-full max-w-full object-contain"
                 />
               ) : (
                 <div className="text-center space-y-1.5 px-6">
                   <Layers className="w-7 h-7 mx-auto text-[var(--mx-text-faint)]" />
-                  <div className="text-xs text-[var(--mx-text-muted)]">
-                    上传或生成角色立绘后，将在此显示实时预览与拆层结果
-                  </div>
+                  <div className="text-xs text-[var(--mx-text-muted)]">{t.creatorPreviewEmpty}</div>
                 </div>
               )}
               {decomposing && progress && (
@@ -489,7 +462,6 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
               )}
             </div>
 
-            {/* Extracted Parts Strip */}
             {previewParts.length > 0 && (
               <div className="flex gap-2 overflow-x-auto pb-1 studio-scroll">
                 {previewParts.map((p) => (
@@ -502,41 +474,38 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                       alt={p.name}
                       className="w-12 h-12 object-contain mx-auto checker-thumb rounded"
                     />
-                    <div className="text-[9px] text-[var(--mx-text-muted)] truncate mt-0.5">
-                      {p.name}
-                    </div>
+                    <div className="text-[9px] text-[var(--mx-text-muted)] truncate mt-0.5">{p.name}</div>
                   </div>
                 ))}
               </div>
             )}
 
-            {/* 3-Tier Decomposition Strategy Cards */}
             <div className="space-y-2">
               <div className="text-[11px] font-medium text-[var(--mx-text-muted)]">
-                选择 Live2D 拆层档位
+                {t.creatorChooseTier}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   {
                     id: 'local' as const,
                     icon: Cpu,
-                    title: '零成本本地快拆',
-                    badge: '免 Key · 0 积分',
-                    desc: '纯前端浏览器即时切分，立即可动体验物理与转头',
+                    title: t.creatorTierLocalTitle,
+                    badge: t.creatorTierLocalBadge,
+                    desc: t.creatorTierLocalDesc,
                   },
                   {
                     id: 'fast-ai' as const,
                     icon: Zap,
-                    title: 'AI 极速 6 层',
-                    badge: `约 ${MIXEL_CREDITS_ESTIMATES.decomposeFast} 积分`,
-                    desc: '前发/后发/素脸/闭眼/开口/身体 6 层完整联动',
+                    title: t.creatorTierFastTitle,
+                    badge: fmt(t.creatorCreditsApprox, { cost: MIXEL_CREDITS_ESTIMATES.decomposeFast }),
+                    desc: t.creatorTierFastDesc,
                   },
                   {
                     id: 'pro-ai' as const,
                     icon: Sparkles,
-                    title: 'AI 精雕 12 层',
-                    badge: `约 ${MIXEL_CREDITS_ESTIMATES.decomposePro} 积分`,
-                    desc: '独立左右眼白 Stencil + 刚性果冻虹膜 + 透眉',
+                    title: t.creatorTierProTitle,
+                    badge: fmt(t.creatorCreditsApprox, { cost: MIXEL_CREDITS_ESTIMATES.decomposePro }),
+                    desc: t.creatorTierProDesc,
                   },
                 ].map((tier) => {
                   const Icon = tier.icon;
@@ -546,7 +515,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                       key={tier.id}
                       type="button"
                       onClick={() => setRigMode(tier.id)}
-                      className={`text-left rounded-xl p-3 border transition ${
+                      className={`text-left rounded-xl p-3 border transition cursor-pointer ${
                         active
                           ? 'mx-chip-active'
                           : 'bg-[var(--mx-surface-raised)] border-[var(--mx-border)] text-[var(--mx-text-muted)] hover:border-[var(--mx-border-strong)]'
@@ -558,9 +527,7 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                           {tier.badge}
                         </span>
                       </div>
-                      <div className="text-xs font-semibold text-[var(--mx-text)] mt-1.5">
-                        {tier.title}
-                      </div>
+                      <div className="text-xs font-semibold text-[var(--mx-text)] mt-1.5">{tier.title}</div>
                       <p className="text-[10px] mt-1 opacity-80 leading-relaxed">{tier.desc}</p>
                     </button>
                   );
@@ -573,9 +540,11 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
                     type="checkbox"
                     checked={removeBgFirst}
                     onChange={(e) => setRemoveBgFirst(e.target.checked)}
-                    className="rounded"
+                    className="mx-check rounded"
                   />
-                  <span>若原图带复杂背景，先用 AI 隔离透明背景（+{MIXEL_CREDITS_ESTIMATES.removeBackground} 积分）</span>
+                  <span>
+                    {fmt(t.creatorRemoveBgLabel, { cost: MIXEL_CREDITS_ESTIMATES.removeBackground })}
+                  </span>
                 </label>
               )}
             </div>
@@ -588,20 +557,17 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
 
             <div className="mt-auto flex items-center justify-between gap-3 pt-2 border-t border-[var(--mx-border)]">
               <div className="text-[11px] text-[var(--mx-text-muted)]">
-                预计通道：<span className="font-semibold text-[var(--mx-champagne)]">{activeCostLabel}</span>
+                {t.creatorEstimatedChannel}:{' '}
+                <span className="font-semibold text-[var(--mx-champagne)]">{activeCostLabel}</span>
               </div>
               <button
                 type="button"
                 onClick={handleRunDecompose}
                 disabled={decomposing || !sourceImageUrl || (rigMode !== 'local' && !hasRemoteReady)}
-                className="px-5 py-2.5 rounded-xl mx-btn-pearl text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-45"
+                className="px-5 py-2.5 rounded-xl mx-btn-pearl text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-45 cursor-pointer"
               >
-                {decomposing ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Layers className="w-4 h-4" />
-                )}
-                <span>{decomposing ? '正在拆解组装...' : '开始拆层并载入舞台'}</span>
+                {decomposing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Layers className="w-4 h-4" />}
+                <span>{decomposing ? t.creatorSplitting : t.creatorStartSplit}</span>
               </button>
             </div>
           </div>

@@ -11,6 +11,8 @@ import {
   Layers,
   Moon,
   MousePointer2,
+  PanelRightClose,
+  PanelRightOpen,
   RotateCcw,
   Shirt,
   Sliders,
@@ -20,6 +22,7 @@ import {
   Sun,
   Timer,
   Video,
+  Wand2,
   Wind,
   X,
 } from 'lucide-react';
@@ -29,11 +32,13 @@ import {
   exportHistoryBackupZip,
   EXPRESSION_PRESETS,
   importRigFromFile,
+  resolveExpressionOverrides,
+  SHOWREEL_PRESETS,
   solveWardrobeParts,
   VOWEL_PRESETS,
-  type ArmPoseId,
   type AvatarLandmarks,
   type AvatarModel,
+  type CameraPresetId,
   type ExpressionId,
   type FaceTrackingConfig,
   type HistoryRecordMeta,
@@ -41,22 +46,28 @@ import {
   type RigParams,
   type RigPart,
   type StageBackground,
+  type StageLighting,
   type TrackingMode,
   type TrackingTelemetry,
   type ViewerSettings,
   type VowelId,
-  type WardrobeSlotId,
   type WardrobeState,
 } from '@mixel/live2d-engine';
 import { BUILTIN_PRESET_MODELS, isBuiltinPresetId, PRESET_MIXEL_CHAN } from './data/builtinModels';
-import { LOCALE_OPTIONS, TRANSLATIONS, type LocaleId } from './i18n/translations';
+import {
+  DEFAULT_STUDIO_LOCALE,
+  fmt,
+  LOCALE_OPTIONS,
+  resolveStudioLocale,
+  TRANSLATIONS,
+  type LocaleId,
+} from './i18n/translations';
 import {
   checkApiHealth,
   getHostBridge,
   getStoredApiConfig,
   initHostBridgeListener,
   isHostedCreditsConnected,
-  PROVIDER_CATALOG,
   regeneratePartApi,
 } from './services/api';
 import {
@@ -72,6 +83,7 @@ import {
 } from './services/historyStorage';
 import { triggerVideoDownload } from './utils/stageRecorder';
 import { StageViewport, type StageViewportHandle } from './studio/StageViewport';
+import { DirectorDock } from './studio/DirectorDock';
 import { LeftLayerDock } from './studio/LeftLayerDock';
 import { RightInspector, type InspectorTab } from './studio/RightInspector';
 import { ExportModal } from './studio/ExportModal';
@@ -80,9 +92,11 @@ import { ProviderCreditsModal } from './studio/ProviderCreditsModal';
 import { AssetVaultDrawer } from './studio/AssetVaultDrawer';
 
 type MobileSheetMode = null | 'layers' | InspectorTab;
+const LOCALE_STORAGE_KEY = 'mixel_studio_locale_v2';
+const LIGHTING_CYCLE: StageLighting[] = ['atelier', 'prism', 'sunset', 'moonlight', 'flat'];
 
 export function App() {
-  // Parse OBS / Embed URL query params (`?clean=1&embed=1&bg=chroma&mode=webcam`)
+  // Parse OBS / Embed URL query params (`?clean=1&embed=1&bg=chroma&mode=webcam&lang=en`)
   const urlOpts = useMemo(() => {
     const sp = new URLSearchParams(window.location.search);
     const clean = sp.get('clean') === '1';
@@ -97,10 +111,10 @@ export function App() {
       rawMode === 'webcam' || rawMode === 'cursor' || rawMode === 'manual' || rawMode === 'auto'
         ? rawMode
         : 'auto';
-    return { clean, embedded, bg, mode };
+    const langParam = sp.get('lang');
+    return { clean, embedded, bg, mode, langParam };
   }, []);
 
-  // Default to Mixel's signature Obsidian Ink dark theme (aligned with mixel.games tokens.css)
   const [dark, setDark] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('mixel_studio_theme_v2');
@@ -110,8 +124,34 @@ export function App() {
       return true;
     }
   });
-  const [locale, setLocale] = useState<LocaleId>('zh-CN');
+
+  // Default strictly to English ('en'), honoring explicit ?lang= or user's saved Studio language
+  const [locale, setLocale] = useState<LocaleId>(() => {
+    if (urlOpts.langParam) return resolveStudioLocale(urlOpts.langParam);
+    try {
+      const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
+      if (saved) return resolveStudioLocale(saved);
+    } catch {
+      // ignore
+    }
+    return DEFAULT_STUDIO_LOCALE;
+  });
+  const userPickedLocaleRef = useRef(false);
   const t = TRANSLATIONS[locale];
+
+  const handleLocaleChange = useCallback((next: LocaleId) => {
+    userPickedLocaleRef.current = true;
+    setLocale(next);
+    try {
+      localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -125,8 +165,11 @@ export function App() {
   const [model, setModel] = useState<AvatarModel>(PRESET_MIXEL_CHAN);
   const [params, setParams] = useState<RigParams>({ ...DEFAULT_RIG_PARAMS });
   const [activeExpression, setActiveExpression] = useState<ExpressionId>('normal');
+  const [expressionIntensity, setExpressionIntensity] = useState<number>(1.0);
   const [activeVowel, setActiveVowel] = useState<VowelId>('REST');
   const [activeMotion, setActiveMotion] = useState<{ id: MotionId; startedAt: number } | null>(null);
+  const [activeCameraPreset, setActiveCameraPreset] = useState<CameraPresetId>('full');
+  const [activeShowreelId, setActiveShowreelId] = useState<string | null>(null);
   const [sliderCooldownUntil, setSliderCooldownUntil] = useState(0);
   const [blinkSlowMo, setBlinkSlowMo] = useState(false);
 
@@ -144,6 +187,8 @@ export function App() {
     showMesh: false,
     editLandmarks: false,
     background: urlOpts.bg,
+    lighting: 'atelier',
+    showDirectorFrame: true,
     animePassesEnabled: true,
   });
 
@@ -158,13 +203,15 @@ export function App() {
   });
 
   const [fps, setFps] = useState(60);
-  const [idleLabel, setIdleLabel] = useState<string | null>(null);
+  const [idleActId, setIdleActId] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<TrackingTelemetry | null>(null);
   const [webcamError, setWebcamError] = useState<string | null>(null);
   const [highlightedPartId, setHighlightedPartId] = useState<string | null>(null);
   const [resetCameraTrigger, setResetCameraTrigger] = useState(0);
 
-  // Panels & Modals
+  // Panels & Modals (distinct from KomaRig 3-column: Left Layers Deck is slide-out on demand, Right Inspector open on md+)
+  const [leftDeckOpen, setLeftDeckOpen] = useState(false);
+  const [rightInspectorOpen, setRightInspectorOpen] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('expr');
   const [mobileSheet, setMobileSheet] = useState<MobileSheetMode>(null);
   const [creatorOpen, setCreatorOpen] = useState(false);
@@ -188,10 +235,19 @@ export function App() {
 
   const stageRef = useRef<StageViewportHandle>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const showreelTimersRef = useRef<number[]>([]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3200);
+    setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3000);
+  }, []);
+
+  const stopShowreel = useCallback(() => {
+    for (const tid of showreelTimersRef.current) {
+      window.clearTimeout(tid);
+    }
+    showreelTimersRef.current = [];
+    setActiveShowreelId(null);
   }, []);
 
   const refreshProviderHealth = useCallback(async () => {
@@ -216,6 +272,10 @@ export function App() {
   useEffect(() => {
     initHostBridgeListener();
     const onHostUpdated = () => {
+      const host = getHostBridge();
+      if (host?.locale && !userPickedLocaleRef.current) {
+        setLocale(resolveStudioLocale(host.locale));
+      }
       void refreshProviderHealth();
     };
     window.addEventListener('mixel:host-updated', onHostUpdated);
@@ -229,13 +289,15 @@ export function App() {
     });
     return () => {
       window.removeEventListener('mixel:host-updated', onHostUpdated);
+      stopShowreel();
     };
-  }, [refreshProviderHealth, refreshHistory]);
+  }, [refreshProviderHealth, refreshHistory, stopShowreel]);
 
   const applyModel = useCallback((next: AvatarModel) => {
     setModel(next);
     setActiveModelId(next.id);
     setWardrobeState(createInitialWardrobeState(next.wardrobe));
+    setActiveCameraPreset('full');
     setResetCameraTrigger((n) => n + 1);
     if (next.pseudo3DBackdrop?.length) {
       setSettings((s) => ({ ...s, background: 'scene' }));
@@ -253,7 +315,7 @@ export function App() {
     void providerTick;
     return getStoredApiConfig();
   }, [providerTick]);
-  const activeProviderMeta = PROVIDER_CATALOG[activeProviderCfg.provider];
+  const activeProviderMeta = t.providers[activeProviderCfg.provider];
   const hostBridge = getHostBridge();
   const hostedConnected = isHostedCreditsConnected();
 
@@ -262,10 +324,11 @@ export function App() {
       const found = BUILTIN_PRESET_MODELS.find((m) => m.id === presetId);
       if (found) {
         applyModel(found);
-        showToast(`已切换示范模型：${found.name}`);
+        const name = t.builtinModels[found.id]?.name || found.name;
+        showToast(fmt(t.toastSwitchedModel, { name }));
       }
     },
-    [applyModel, showToast]
+    [applyModel, showToast, t]
   );
 
   const handleSelectHistoryRecord = useCallback(
@@ -275,13 +338,13 @@ export function App() {
         const loaded = await loadHistoryModel(id);
         if (loaded) {
           applyModel(loaded);
-          showToast(`已载入本地作品：${loaded.name}`);
+          showToast(fmt(t.toastLoadedLocal, { name: loaded.name }));
         }
       } finally {
         setLoadingRecordId(null);
       }
     },
-    [applyModel, showToast]
+    [applyModel, showToast, t]
   );
 
   const handleModelCreated = useCallback(
@@ -289,9 +352,9 @@ export function App() {
       await saveHistoryModel(created, 'created').catch(() => {});
       await refreshHistory();
       applyModel(created);
-      showToast(`新角色已载入舞台：${created.name}`);
+      showToast(fmt(t.toastNewModelLoaded, { name: created.name }));
     },
-    [applyModel, refreshHistory, showToast]
+    [applyModel, refreshHistory, showToast, t]
   );
 
   const handleImportFile = useCallback(
@@ -301,26 +364,39 @@ export function App() {
         await saveHistoryModel(res.model, 'imported').catch(() => {});
         await refreshHistory();
         applyModel(res.model);
-        showToast(`已导入模型包：${res.model.name} (${res.model.parts.length} 层)`);
+        showToast(fmt(t.toastImportedSingle, { name: res.model.name, count: res.model.parts.length }));
       } else {
         for (const m of res.models) {
           await saveHistoryModel(m, 'imported').catch(() => {});
         }
         await refreshHistory();
         applyModel(res.models[0]);
-        showToast(`已批量导入 ${res.models.length} 个模型`);
+        showToast(fmt(t.toastImportedBatch, { count: res.models.length }));
       }
     },
-    [applyModel, refreshHistory, showToast]
+    [applyModel, refreshHistory, showToast, t]
   );
 
-  const handleSelectExpression = (id: ExpressionId) => {
-    setActiveExpression(id);
-    const preset = EXPRESSION_PRESETS.find((e) => e.id === id);
-    if (preset) {
-      setParams((p) => ({ ...p, ...preset.overrides }));
-    }
-  };
+  const handleSelectExpression = useCallback(
+    (id: ExpressionId, customIntensity?: number) => {
+      const nextInt = customIntensity ?? expressionIntensity;
+      setActiveExpression(id);
+      const overrides = resolveExpressionOverrides(id, nextInt);
+      setParams((p) => ({ ...p, ...overrides }));
+    },
+    [expressionIntensity]
+  );
+
+  const handleExpressionIntensityChange = useCallback(
+    (val: number) => {
+      setExpressionIntensity(val);
+      if (activeExpression !== 'normal') {
+        const overrides = resolveExpressionOverrides(activeExpression, val);
+        setParams((p) => ({ ...p, ...overrides }));
+      }
+    },
+    [activeExpression]
+  );
 
   const handleSelectVowel = (id: VowelId) => {
     setActiveVowel(id);
@@ -343,22 +419,71 @@ export function App() {
     });
   };
 
+  const handleSelectCameraPreset = useCallback((preset: CameraPresetId) => {
+    setActiveCameraPreset(preset);
+    stageRef.current?.applyCameraPreset(preset);
+  }, []);
+
+  const handleRunShowreel = useCallback(
+    (reelId: string) => {
+      stopShowreel();
+      const reel = SHOWREEL_PRESETS.find((r) => r.id === reelId);
+      if (!reel) return;
+      setActiveShowreelId(reel.id);
+      showToast(fmt(t.toastShowreelStarted, { name: t.showreels[reel.id] || reel.label }));
+
+      let elapsed = 0;
+      reel.cues.forEach((cue) => {
+        const tid = window.setTimeout(() => {
+          handleSelectExpression(cue.expression, 1.0);
+          setActiveMotion({ id: cue.motion, startedAt: performance.now() });
+        }, elapsed);
+        showreelTimersRef.current.push(tid);
+        elapsed += cue.delayMs;
+      });
+
+      const endTid = window.setTimeout(() => {
+        setActiveShowreelId(null);
+        handleSelectExpression('normal', 1.0);
+      }, elapsed + 300);
+      showreelTimersRef.current.push(endTid);
+    },
+    [handleSelectExpression, showToast, stopShowreel, t]
+  );
+
+  const handleToggleMicLipSync = useCallback(() => {
+    setTrackingConfig((curr) => {
+      const next = !curr.audioLipSync;
+      if (next) showToast(t.toastMicEnabled);
+      return { ...curr, audioLipSync: next };
+    });
+  }, [showToast, t]);
+
+  const handleCycleLighting = useCallback(() => {
+    setSettings((s) => {
+      const curr = s.lighting ?? 'atelier';
+      const idx = LIGHTING_CYCLE.indexOf(curr);
+      const next = LIGHTING_CYCLE[(idx + 1) % LIGHTING_CYCLE.length];
+      return { ...s, lighting: next };
+    });
+  }, []);
+
   const handleToggleRecord = async () => {
     if (!stageRef.current) return;
     if (!isRecording) {
       try {
         const info = stageRef.current.startRecording();
         setIsRecording(true);
-        showToast(`开始录制 1080p 成片 (${info.width}×${info.height} ${info.ext.toUpperCase()})`);
+        showToast(fmt(t.toastRecStarted, { w: info.width, h: info.height, ext: info.ext.toUpperCase() }));
       } catch (err: any) {
-        showToast(err?.message || '无法开始录制');
+        showToast(err?.message || t.toastRecFailed);
       }
     } else {
       const res = await stageRef.current.stopRecording();
       setIsRecording(false);
       if (res) {
         const fname = triggerVideoDownload(res.blob, model.name, res.ext);
-        showToast(`录制完成，已保存 ${fname}`);
+        showToast(fmt(t.toastRecSaved, { file: fname }));
       }
     }
   };
@@ -381,9 +506,9 @@ export function App() {
         await saveHistoryModel(updatedModel).catch(() => {});
         await refreshHistory();
       }
-      showToast(`已精准重绘部件：${part.name}`);
+      showToast(fmt(t.toastRegenDone, { name: part.name }));
     } catch (err: any) {
-      showToast(err?.message || '单部件重绘失败');
+      showToast(err?.message || t.toastRegenFailed);
     }
   };
 
@@ -407,6 +532,35 @@ export function App() {
     }));
   };
 
+  // Studio keyboard shortcuts (1-8 expressions, Space blink, R reset camera, F director frame, M wireframe)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        stageRef.current?.triggerBlink(false);
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === 'r') {
+        setActiveCameraPreset('full');
+        setResetCameraTrigger((n) => n + 1);
+      } else if (key === 'f') {
+        setSettings((s) => ({ ...s, showDirectorFrame: !s.showDirectorFrame }));
+      } else if (key === 'm') {
+        setSettings((s) => ({ ...s, showMesh: !s.showMesh }));
+      } else if (/^[1-8]$/.test(key)) {
+        const matched = EXPRESSION_PRESETS.find((ex) => ex.hotkey === key);
+        if (matched) handleSelectExpression(matched.id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleSelectExpression]);
+
   const trackingModes: Array<{ id: TrackingMode; label: string; icon: React.ReactNode }> = [
     { id: 'auto', label: t.modeAuto, icon: <Sparkles className="w-3.5 h-3.5" /> },
     { id: 'cursor', label: t.modeCursor, icon: <MousePointer2 className="w-3.5 h-3.5" /> },
@@ -417,11 +571,14 @@ export function App() {
   const providerPillLabel =
     activeProviderCfg.provider === 'mixel-credits'
       ? hostedConnected && hostBridge?.user
-        ? `✦ ${hostBridge.user.aiCreditsBalance.toLocaleString()} 积分`
-        : 'Mixel 积分'
+        ? `✦ ${hostBridge.user.aiCreditsBalance.toLocaleString()} ${t.providerCreditsUnit}`
+        : t.providerPillCredits
       : hasRemoteKey
-      ? `${activeProviderMeta.shortLabel} · 就绪`
-      : 'AI 通道与积分';
+      ? `${activeProviderMeta.shortLabel} · ${t.providerPillReady}`
+      : t.providerPillSetup;
+
+  const localizedIdleLabel = idleActId ? t.idleActs[idleActId] || idleActId : null;
+  const currentLighting: StageLighting = settings.lighting ?? 'atelier';
 
   return (
     <div
@@ -432,7 +589,7 @@ export function App() {
         const f = e.dataTransfer.files?.[0];
         if (!f) return;
         if (f.name.toLowerCase().endsWith('.zip') || f.name.toLowerCase().endsWith('.json')) {
-          void handleImportFile(f).catch((err) => showToast(err?.message || '导入失败'));
+          void handleImportFile(f).catch((err) => showToast(err?.message || t.toastImportFailed));
         } else if (f.type.startsWith('image/')) {
           const reader = new FileReader();
           reader.onload = () => {
@@ -451,51 +608,49 @@ export function App() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) void handleImportFile(f).catch((err) => showToast(err?.message || '导入失败'));
+          if (f) void handleImportFile(f).catch((err) => showToast(err?.message || t.toastImportFailed));
         }}
       />
 
-      {/* TOP STUDIO BAR (Mixel Obsidian Atelier — streamlined in embedded `/tools` mode) */}
+      {/* COMPACT DIRECTOR TOP BAR */}
       {!urlOpts.clean && (
-        <header className="h-13 shrink-0 px-3 lg:px-4 border-b border-[var(--mx-border)] bg-[var(--mx-surface)]/95 backdrop-blur-md flex items-center justify-between gap-2 z-30">
-          {/* Left: Mixel Prism Mark + Quick Showcase Switcher */}
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="h-12 shrink-0 px-2.5 lg:px-3.5 border-b border-[var(--mx-border)] bg-[var(--mx-surface)]/95 backdrop-blur-md flex items-center justify-between gap-2 z-30">
+          {/* Left: Brand (standalone) + Cast Model Switcher */}
+          <div className="flex items-center gap-2 min-w-0">
             {!urlOpts.embedded && (
-              <>
-                <div className="w-7 h-7 rounded-lg bg-[#0c0d0e] border border-[rgba(228,207,169,0.45)] flex items-center justify-center text-[#f5f2ea] font-black text-xs shrink-0 shadow-xs">
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-[#0c0d0e] border border-[rgba(230,203,153,0.45)] flex items-center justify-center text-[#f5f2ea] font-black text-xs shrink-0">
                   M
                 </div>
-                <div className="hidden sm:block leading-tight shrink-0">
-                  <div className="text-[13px] font-bold tracking-tight flex items-center gap-1.5 whitespace-nowrap">
-                    <span>{t.appName}</span>
-                    <span className="rounded-md bg-[var(--mx-champagne-soft)] border border-[rgba(228,207,169,0.28)] px-1.5 py-0.5 text-[9px] font-mono-num text-[var(--mx-champagne)]">
-                      TOOLBOX
-                    </span>
-                  </div>
+                <div className="hidden sm:flex items-center gap-1.5 text-[12.5px] font-bold tracking-tight whitespace-nowrap">
+                  <span>{t.appName}</span>
                 </div>
-              </>
+              </div>
             )}
 
-            {/* 2-Model Built-in Switcher Pill */}
-            <div className="hidden xl:flex items-center gap-1 rounded-xl bg-[var(--mx-bg-soft)] border border-[var(--mx-border)] p-0.5 ml-1 shrink-0">
-              {BUILTIN_PRESET_MODELS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleSelectPreset(preset.id)}
-                  className={`whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                    model.id === preset.id
-                      ? 'mx-chip-active border'
-                      : 'text-[var(--mx-text-muted)] hover:text-[var(--mx-text)] border border-transparent'
-                  }`}
-                >
-                  {preset.name.split(' · ')[0]}
-                </button>
-              ))}
+            {/* Quick Cast Switcher */}
+            <div className="hidden sm:flex items-center gap-0.5 rounded-xl bg-[var(--mx-bg-soft)] border border-[var(--mx-border)] p-0.5 shrink-0">
+              {BUILTIN_PRESET_MODELS.map((preset) => {
+                const label = t.builtinModels[preset.id]?.name || preset.name;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset.id)}
+                    className={`whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      model.id === preset.id
+                        ? 'mx-chip-active border'
+                        : 'text-[var(--mx-text-muted)] hover:text-[var(--mx-text)] border border-transparent'
+                    }`}
+                  >
+                    {label.split(' · ')[0]}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Center: Tracking Mode Segmented Switcher */}
+          {/* Center: 4 Tracking Modes */}
           <div className="hidden md:flex items-center gap-0.5 rounded-xl bg-[var(--mx-bg-soft)] border border-[var(--mx-border)] p-0.5 shrink-0">
             {trackingModes.map((m) => (
               <button
@@ -514,12 +669,12 @@ export function App() {
             ))}
           </div>
 
-          {/* Right: Primary Creation + Credits/Provider Pill + Recording/Export */}
+          {/* Right: Create, AI Channel, Record, Export, Locale, Inspector Toggle */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setCreatorOpen(true)}
-              className="whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl mx-btn-pearl px-2.5 py-1.5 text-[11.5px] font-semibold cursor-pointer"
+              className="whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl mx-btn-pearl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t.createBtn}</span>
@@ -528,11 +683,11 @@ export function App() {
             <button
               type="button"
               onClick={() => setProviderModalOpen(true)}
-              title="AI 通道与积分配置"
-              className={`whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition cursor-pointer ${
+              title={t.providerTitle}
+              className={`whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition cursor-pointer ${
                 hasRemoteKey
                   ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-400'
-                  : 'border-[rgba(228,207,169,0.3)] bg-[var(--mx-champagne-soft)] text-[var(--mx-champagne)]'
+                  : 'border-[rgba(230,203,153,0.3)] bg-[var(--mx-champagne-soft)] text-[var(--mx-champagne)]'
               }`}
             >
               {activeProviderCfg.provider === 'mixel-credits' ? (
@@ -545,18 +700,9 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setVaultOpen(true)}
-              title="模型资产库"
-              className="whitespace-nowrap inline-flex items-center gap-1 rounded-xl mx-btn-ghost px-2 py-1.5 text-[11.5px] font-medium cursor-pointer"
-            >
-              <Archive className="w-3.5 h-3.5" />
-              <span className="hidden 2xl:inline">资产库</span>
-            </button>
-
-            <button
-              type="button"
               onClick={handleToggleRecord}
-              className={`whitespace-nowrap inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11.5px] font-semibold transition cursor-pointer ${
+              title={isRecording ? t.recordStop : t.recordStart}
+              className={`whitespace-nowrap inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
                 isRecording
                   ? 'border-rose-500 bg-rose-600 text-white animate-pulse'
                   : 'mx-btn-ghost'
@@ -569,18 +715,19 @@ export function App() {
             <button
               type="button"
               onClick={() => setExportModalOpen(true)}
-              className="whitespace-nowrap inline-flex items-center gap-1 rounded-xl mx-btn-ghost px-2.5 py-1.5 text-[11.5px] font-medium cursor-pointer"
+              title={t.exportBtn}
+              className="whitespace-nowrap inline-flex items-center gap-1 rounded-xl mx-btn-ghost px-2 py-1.5 text-[11px] font-medium cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">{t.exportBtn}</span>
             </button>
 
-            <div className="relative hidden sm:flex items-center">
+            <div className="relative flex items-center">
               <Globe className="w-3.5 h-3.5 text-[var(--mx-text-muted)] absolute left-2 pointer-events-none" />
               <select
                 aria-label="Language"
                 value={locale}
-                onChange={(e) => setLocale(e.target.value as LocaleId)}
+                onChange={(e) => handleLocaleChange(e.target.value as LocaleId)}
                 className="rounded-xl border border-[var(--mx-border)] bg-[var(--mx-surface-raised)] pl-7 pr-2 py-1.5 text-[11px] font-medium cursor-pointer"
               >
                 {LOCALE_OPTIONS.map((o) => (
@@ -598,18 +745,98 @@ export function App() {
                 onClick={() => setDark((d) => !d)}
                 className="p-1.5 rounded-xl mx-btn-ghost cursor-pointer"
               >
-                {dark ? <Sun className="w-4 h-4 text-[var(--mx-champagne)]" /> : <Moon className="w-4 h-4" />}
+                {dark ? <Sun className="w-3.5 h-3.5 text-[var(--mx-champagne)]" /> : <Moon className="w-3.5 h-3.5" />}
               </button>
             )}
+
+            <button
+              type="button"
+              title={t.toggleInspectorTooltip}
+              onClick={() => setRightInspectorOpen((v) => !v)}
+              className="hidden md:inline-flex p-1.5 rounded-xl mx-btn-ghost cursor-pointer text-[var(--mx-text-muted)] hover:text-[var(--mx-text)]"
+            >
+              {rightInspectorOpen ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </header>
       )}
 
-      {/* MAIN WORKSPACE */}
+      {/* MAIN CINEMA STUDIO WORKSPACE */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
+        {/* LEFT VERTICAL STUDIO TOOL RAIL (md+) — Distinct from KomaRig 3-column & LangCore bottom bar */}
         {!urlOpts.clean && (
-          <div className="hidden lg:flex h-full">
+          <nav
+            aria-label="Studio Rail"
+            className="hidden md:flex w-[52px] shrink-0 h-full border-r border-[var(--mx-border)] bg-[var(--mx-bg-soft)] flex-col items-center py-2.5 gap-1.5 z-25"
+          >
+            <button
+              type="button"
+              title={t.railLayers}
+              onClick={() => setLeftDeckOpen((v) => !v)}
+              className={`w-9 h-9 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
+                leftDeckOpen
+                  ? 'mx-chip-active'
+                  : 'border-transparent text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-raised)] hover:text-[var(--mx-text)]'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              title={t.vaultBtn}
+              onClick={() => setVaultOpen(true)}
+              className="w-9 h-9 rounded-xl border border-transparent text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-raised)] hover:text-[var(--mx-text)] flex items-center justify-center transition cursor-pointer"
+            >
+              <Archive className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              title={t.createBtn}
+              onClick={() => setCreatorOpen(true)}
+              className="w-9 h-9 rounded-xl border border-transparent text-[var(--mx-champagne)] hover:bg-[var(--mx-champagne-soft)] flex items-center justify-center transition cursor-pointer"
+            >
+              <Wand2 className="w-4 h-4" />
+            </button>
+
+            <div className="w-5 h-px bg-[var(--mx-border)] my-1" />
+
+            {(
+              [
+                { id: 'expr' as InspectorTab, label: t.railPerform, icon: <Smile className="w-4 h-4" /> },
+                { id: 'wardrobe' as InspectorTab, label: t.railWardrobe, icon: <Shirt className="w-4 h-4" /> },
+                { id: 'params' as InspectorTab, label: t.railSculpt, icon: <Sliders className="w-4 h-4" /> },
+                { id: 'physics' as InspectorTab, label: t.railStage, icon: <Wind className="w-4 h-4" /> },
+                { id: 'rig' as InspectorTab, label: t.railRig, icon: <Crosshair className="w-4 h-4" /> },
+              ] as const
+            ).map((item) => {
+              const active = rightInspectorOpen && inspectorTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.label}
+                  onClick={() => {
+                    setInspectorTab(item.id);
+                    setRightInspectorOpen(true);
+                  }}
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+                    active
+                      ? 'mx-chip-cyan'
+                      : 'border-transparent text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-raised)] hover:text-[var(--mx-text)]'
+                  }`}
+                >
+                  {item.icon}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* COLLAPSIBLE LEFT LAYER & CAST DECK (slides open cleanly on demand) */}
+        {!urlOpts.clean && leftDeckOpen && (
+          <div className="hidden md:flex h-full z-20">
             <LeftLayerDock
+              t={t}
               model={model}
               historyRecords={historyRecords}
               loadingRecordId={loadingRecordId}
@@ -624,14 +851,16 @@ export function App() {
               onSelectPreset={handleSelectPreset}
               onOpenHistory={() => setVaultOpen(true)}
               onQuickImport={() => importInputRef.current?.click()}
+              onCloseDeck={() => setLeftDeckOpen(false)}
             />
           </div>
         )}
 
-        {/* Center WebGL2 Live2D Stage */}
+        {/* CENTER CINEMA LIVE2D STAGE */}
         <main className="flex-1 min-w-0 h-full relative">
           <StageViewport
             ref={stageRef}
+            t={t}
             model={model}
             activeParts={solvedWardrobe.parts}
             manualParams={params}
@@ -646,46 +875,71 @@ export function App() {
             resetCameraTrigger={resetCameraTrigger}
             cleanMode={urlOpts.clean}
             onFpsUpdate={setFps}
-            onIdleLabelChange={setIdleLabel}
+            onIdleActChange={setIdleActId}
             onTelemetryUpdate={setTelemetry}
             onWebcamError={setWebcamError}
+            onMicError={(err) => {
+              if (err) {
+                showToast(err);
+                setTrackingConfig((c) => ({ ...c, audioLipSync: false }));
+              }
+            }}
+            onHeadPat={() => showToast(t.patReactionToast)}
             onLandmarksChange={handleLandmarksChange}
             onMotionComplete={() => setActiveMotion(null)}
           />
 
-          {/* Top-Left Obsidian Glass Telemetry Pill */}
+          {/* Top-Left Cinema Telemetry Pill */}
           {!urlOpts.clean && (
             <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 flex-wrap">
               <div className="mx-glass rounded-full px-3 py-1 text-[10.5px] font-mono-num flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span className={`w-1.5 h-1.5 rounded-full ${isRecording ? 'bg-rose-500 animate-pulse' : 'bg-emerald-400'}`} />
                 <span>{fps} FPS</span>
                 <span className="opacity-35">·</span>
-                <span>{model.parts.length} 层</span>
-                {idleLabel && settings.trackingMode === 'auto' && (
+                <span>
+                  {model.parts.length} {t.layersUnit}
+                </span>
+                {activeShowreelId ? (
                   <>
                     <span className="opacity-35">·</span>
-                    <span className="text-[var(--mx-champagne)] font-sans font-semibold">{idleLabel}</span>
+                    <span className="text-[var(--mx-cyan)] font-sans font-semibold">
+                      {t.directorLiveCue}: {t.showreels[activeShowreelId] || activeShowreelId}
+                    </span>
                   </>
-                )}
+                ) : localizedIdleLabel && settings.trackingMode === 'auto' ? (
+                  <>
+                    <span className="opacity-35">·</span>
+                    <span className="text-[var(--mx-champagne)] font-sans font-semibold">{localizedIdleLabel}</span>
+                  </>
+                ) : null}
               </div>
             </div>
           )}
 
-          {/* Top-Right Quick Stage Tools: Test Blink, 0.25x Slow-Mo, Reset Camera */}
+          {/* Top-Right Quick Stage Tools: Lighting, Blink, 0.25x Slow-Mo, Reset Camera */}
           {!urlOpts.clean && (
             <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
               <button
                 type="button"
-                title="立即触发一次自然帘幕眨眼"
+                title={t.lightingLabel}
+                onClick={handleCycleLighting}
+                className="mx-glass rounded-full px-2.5 py-1.5 text-[11px] font-medium inline-flex items-center gap-1.5 hover:border-[var(--mx-champagne)] transition cursor-pointer"
+              >
+                <Sun className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
+                <span className="hidden sm:inline">{t.lightingPresets[currentLighting]}</span>
+              </button>
+              <button
+                type="button"
+                title={t.blinkTooltip}
                 onClick={() => stageRef.current?.triggerBlink(false)}
                 className="mx-glass rounded-full px-2.5 py-1.5 text-[11px] font-medium inline-flex items-center gap-1.5 hover:border-[var(--mx-champagne)] transition cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
-                <span className="hidden sm:inline">眨眼</span>
+                <span className="hidden sm:inline">{t.blinkBtn}</span>
               </button>
               <button
                 type="button"
-                title="0.25x 慢放眨眼检视"
+                title={t.slowMoTooltip}
                 onClick={() => {
                   setBlinkSlowMo((v) => !v);
                   stageRef.current?.triggerBlink(false);
@@ -695,30 +949,66 @@ export function App() {
                 }`}
               >
                 <Timer className="w-3 h-3" />
-                <span>0.25×</span>
+                <span>{t.slowMoBtn}</span>
               </button>
               <button
                 type="button"
-                title="重置镜头"
-                onClick={() => setResetCameraTrigger((n) => n + 1)}
+                title={t.resetCameraTooltip}
+                onClick={() => {
+                  setActiveCameraPreset('full');
+                  setResetCameraTrigger((n) => n + 1);
+                }}
                 className="mx-glass p-1.5 rounded-full hover:border-[var(--mx-border-strong)] transition cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
+
+          {/* BOTTOM FLOATING DIRECTOR PERFORMANCE DOCK */}
+          {!urlOpts.clean && !mobileSheet && (
+            <DirectorDock
+              t={t}
+              activeExpression={activeExpression}
+              activeMotionId={activeMotion?.id ?? null}
+              activeCameraPreset={activeCameraPreset}
+              activeShowreelId={activeShowreelId}
+              showDirectorFrame={Boolean(settings.showDirectorFrame)}
+              micLipSync={trackingConfig.audioLipSync}
+              onSelectExpression={(id) => handleSelectExpression(id)}
+              onTriggerMotion={(id) => setActiveMotion({ id, startedAt: performance.now() })}
+              onSelectCameraPreset={handleSelectCameraPreset}
+              onRunShowreel={handleRunShowreel}
+              onStopShowreel={stopShowreel}
+              onToggleDirectorFrame={() =>
+                setSettings((s) => ({ ...s, showDirectorFrame: !s.showDirectorFrame }))
+              }
+              onToggleMicLipSync={handleToggleMicLipSync}
+              onResetExpression={() => {
+                stopShowreel();
+                setParams({ ...DEFAULT_RIG_PARAMS });
+                setActiveExpression('normal');
+                setExpressionIntensity(1.0);
+                setActiveVowel('REST');
+              }}
+            />
+          )}
         </main>
 
-        {/* Desktop Right 5-Tab Inspector */}
-        {!urlOpts.clean && (
-          <div className="hidden lg:flex h-full">
+        {/* DESKTOP/TABLET RIGHT INSPECTOR (md+ visible when toggled open) */}
+        {!urlOpts.clean && rightInspectorOpen && (
+          <div className="hidden md:flex h-full">
             <RightInspector
               t={t}
+              locale={locale}
               model={model}
               activeTab={inspectorTab}
               onTabChange={setInspectorTab}
               params={params}
               activeExpression={activeExpression}
+              expressionIntensity={expressionIntensity}
+              activeMotionId={activeMotion?.id ?? null}
+              activeShowreelId={activeShowreelId}
               activeVowel={activeVowel}
               settings={settings}
               trackingConfig={trackingConfig}
@@ -728,9 +1018,12 @@ export function App() {
               effectiveArmPose={solvedWardrobe.effectiveArmPose}
               armPoseBlockedByCoat={solvedWardrobe.armPoseBlockedByCoat}
               blinkSlowMo={blinkSlowMo}
-              onSelectExpression={handleSelectExpression}
+              onSelectExpression={(id) => handleSelectExpression(id)}
+              onExpressionIntensityChange={handleExpressionIntensityChange}
               onSelectVowel={handleSelectVowel}
               onTriggerMotion={(id) => setActiveMotion({ id, startedAt: performance.now() })}
+              onRunShowreel={handleRunShowreel}
+              onStopShowreel={stopShowreel}
               onTriggerBlink={(dbl) => stageRef.current?.triggerBlink(dbl)}
               onToggleBlinkSlowMo={() => {
                 setBlinkSlowMo((v) => !v);
@@ -738,15 +1031,17 @@ export function App() {
               }}
               onParamChange={handleParamChange}
               onResetParams={() => {
+                stopShowreel();
                 setParams({ ...DEFAULT_RIG_PARAMS });
                 setActiveExpression('normal');
+                setExpressionIntensity(1.0);
                 setActiveVowel('REST');
               }}
               onSettingsChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
               onTrackingConfigChange={(patch) => setTrackingConfig((c) => ({ ...c, ...patch }))}
               onCalibrateNeutral={() => {
                 stageRef.current?.calibrateWebcamNeutral();
-                showToast('已将当前姿态归零为中性面捕基准');
+                showToast(t.toastCalibratedNeutral);
               }}
               onEquipWardrobe={(slot, itemId) =>
                 setWardrobeState((prev) => ({
@@ -755,18 +1050,19 @@ export function App() {
                 }))
               }
               onSelectArmPose={(pose) => setWardrobeState((prev) => ({ ...prev, armPose: pose }))}
+              onSwitchToSerena={() => handleSelectPreset('preset-serena-lite')}
             />
           </div>
         )}
 
-        {/* MOBILE NON-BLOCKING 42dvh GLASS BOTTOM SHEET */}
+        {/* MOBILE GLASS BOTTOM SHEET (< md) */}
         {!urlOpts.clean && mobileSheet && (
-          <div className="lg:hidden fixed inset-x-0 bottom-14 z-30 h-[42dvh] rounded-t-2xl mx-glass-dense flex flex-col overflow-hidden">
+          <div className="md:hidden fixed inset-x-0 bottom-14 z-30 h-[46dvh] rounded-t-2xl mx-glass-dense flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--mx-border)] shrink-0">
               <div className="w-8 h-1 rounded-full bg-[var(--mx-border-strong)] mx-auto" />
               <button
                 type="button"
-                aria-label="Close drawer"
+                aria-label={t.closeLabel}
                 onClick={() => setMobileSheet(null)}
                 className="absolute right-3 p-1 rounded-lg hover:bg-[var(--mx-surface-muted)] cursor-pointer"
               >
@@ -777,6 +1073,7 @@ export function App() {
               {mobileSheet === 'layers' ? (
                 <LeftLayerDock
                   isMobileDrawer
+                  t={t}
                   model={model}
                   historyRecords={historyRecords}
                   loadingRecordId={loadingRecordId}
@@ -802,11 +1099,15 @@ export function App() {
                 <RightInspector
                   isMobileDrawer
                   t={t}
+                  locale={locale}
                   model={model}
                   activeTab={mobileSheet}
                   onTabChange={(tab) => setMobileSheet(tab)}
                   params={params}
                   activeExpression={activeExpression}
+                  expressionIntensity={expressionIntensity}
+                  activeMotionId={activeMotion?.id ?? null}
+                  activeShowreelId={activeShowreelId}
                   activeVowel={activeVowel}
                   settings={settings}
                   trackingConfig={trackingConfig}
@@ -816,9 +1117,12 @@ export function App() {
                   effectiveArmPose={solvedWardrobe.effectiveArmPose}
                   armPoseBlockedByCoat={solvedWardrobe.armPoseBlockedByCoat}
                   blinkSlowMo={blinkSlowMo}
-                  onSelectExpression={handleSelectExpression}
+                  onSelectExpression={(id) => handleSelectExpression(id)}
+                  onExpressionIntensityChange={handleExpressionIntensityChange}
                   onSelectVowel={handleSelectVowel}
                   onTriggerMotion={(id) => setActiveMotion({ id, startedAt: performance.now() })}
+                  onRunShowreel={handleRunShowreel}
+                  onStopShowreel={stopShowreel}
                   onTriggerBlink={(dbl) => stageRef.current?.triggerBlink(dbl)}
                   onToggleBlinkSlowMo={() => {
                     setBlinkSlowMo((v) => !v);
@@ -826,13 +1130,18 @@ export function App() {
                   }}
                   onParamChange={handleParamChange}
                   onResetParams={() => {
+                    stopShowreel();
                     setParams({ ...DEFAULT_RIG_PARAMS });
                     setActiveExpression('normal');
+                    setExpressionIntensity(1.0);
                     setActiveVowel('REST');
                   }}
                   onSettingsChange={(patch) => setSettings((s) => ({ ...s, ...patch }))}
                   onTrackingConfigChange={(patch) => setTrackingConfig((c) => ({ ...c, ...patch }))}
-                  onCalibrateNeutral={() => stageRef.current?.calibrateWebcamNeutral()}
+                  onCalibrateNeutral={() => {
+                    stageRef.current?.calibrateWebcamNeutral();
+                    showToast(t.toastCalibratedNeutral);
+                  }}
                   onEquipWardrobe={(slot, itemId) =>
                     setWardrobeState((prev) => ({
                       ...prev,
@@ -840,6 +1149,7 @@ export function App() {
                     }))
                   }
                   onSelectArmPose={(pose) => setWardrobeState((prev) => ({ ...prev, armPose: pose }))}
+                  onSwitchToSerena={() => handleSelectPreset('preset-serena-lite')}
                 />
               )}
             </div>
@@ -847,11 +1157,11 @@ export function App() {
         )}
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION (< lg) */}
+      {/* MOBILE BOTTOM NAVIGATION (< md) */}
       {!urlOpts.clean && (
-        <nav className="lg:hidden h-14 shrink-0 border-t border-[var(--mx-border)] bg-[var(--mx-surface)]/95 backdrop-blur-md grid grid-cols-5 px-1 z-30">
+        <nav className="md:hidden h-14 shrink-0 border-t border-[var(--mx-border)] bg-[var(--mx-surface)]/95 backdrop-blur-md grid grid-cols-5 px-1 z-30">
           {[
-            { id: 'layers' as MobileSheetMode, label: '角色/层', icon: <Layers className="w-4 h-4" /> },
+            { id: 'layers' as MobileSheetMode, label: t.railLayers, icon: <Layers className="w-4 h-4" /> },
             { id: 'expr' as MobileSheetMode, label: t.tabExpr, icon: <Smile className="w-4 h-4" /> },
             { id: 'wardrobe' as MobileSheetMode, label: t.tabWardrobe, icon: <Shirt className="w-4 h-4" /> },
             { id: 'physics' as MobileSheetMode, label: t.tabPhysics, icon: <Wind className="w-4 h-4" /> },
@@ -877,13 +1187,14 @@ export function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-16 lg:bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-full mx-glass-dense px-4 py-2 text-xs font-medium text-[var(--mx-text)]">
+        <div className="fixed top-15 left-1/2 -translate-x-1/2 z-50 rounded-full mx-glass-dense px-4 py-1.5 text-xs font-medium text-[var(--mx-text)] border border-[var(--mx-champagne)]/35">
           {toast}
         </div>
       )}
 
-      {/* ORIGINAL MIXEL MODALS */}
+      {/* MODALS & DRAWERS */}
       <CreatorWorkbenchModal
+        t={t}
         open={creatorOpen}
         initialImageUrl={droppedImageUrl}
         onClose={() => {
@@ -897,15 +1208,17 @@ export function App() {
       />
 
       <ProviderCreditsModal
+        t={t}
         open={providerModalOpen}
         onClose={() => setProviderModalOpen(false)}
         onSaved={() => {
           void refreshProviderHealth();
-          showToast('AI 通道与积分配置已更新');
+          showToast(t.toastProviderUpdated);
         }}
       />
 
       <ExportModal
+        t={t}
         open={exportModalOpen}
         model={model}
         getCanvas={() => stageRef.current?.getCanvas() || null}
@@ -913,6 +1226,7 @@ export function App() {
       />
 
       <AssetVaultDrawer
+        t={t}
         open={vaultOpen}
         activeModelId={model.id}
         history={historyRecords}
@@ -934,13 +1248,13 @@ export function App() {
           void clearAllHistory().then(() => refreshHistory());
         }}
         onImportRigFile={(file) => {
-          void handleImportFile(file).catch((err) => showToast(err?.message || '导入失败'));
+          void handleImportFile(file).catch((err) => showToast(err?.message || t.toastImportFailed));
         }}
         onExportBackup={() => {
           void loadAllHistoryModels()
             .then((all) => exportHistoryBackupZip(all))
-            .then(() => showToast('已导出完整模型资产库备份包'))
-            .catch((err) => showToast(err?.message || '备份失败'));
+            .then(() => showToast(t.toastBackupExported))
+            .catch((err) => showToast(err?.message || t.toastBackupFailed));
         }}
       />
     </div>

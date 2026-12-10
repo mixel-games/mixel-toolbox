@@ -94,7 +94,7 @@ const FRAG_SRC = `#version 300 es
   uniform int u_useMask;
   uniform vec2 u_maskOffset;
   uniform float u_opacity;
-  uniform int u_mode; // 0 = textured, 1 = wireframe, 2 = cheek blush glow, 3 = cast shadow tint
+  uniform int u_mode; // 0 = textured, 1 = wireframe, 2 = cheek blush glow, 3 = cast shadow tint, 4 = procedural starry eye sparkle
   uniform vec4 u_color;
   uniform vec3 u_hsl; // x=hueShiftRad, y=satScale, z=lumScale
   uniform int u_useHsl;
@@ -129,6 +129,21 @@ const FRAG_SRC = `#version 300 es
       float glow = smoothstep(1.0, 0.0, d);
       glow = glow * glow;
       outColor = vec4(u_color.rgb, u_color.a * glow * u_opacity);
+      return;
+    }
+    if (u_mode == 4) {
+      vec2 p = v_uv * 2.0 - 1.0;
+      float r = length(p);
+      float crossH = exp(-abs(p.y) * 9.5) * exp(-abs(p.x) * 2.1);
+      float crossV = exp(-abs(p.x) * 9.5) * exp(-abs(p.y) * 2.1);
+      float core = exp(-r * 4.2);
+      float diag = exp(-abs(p.x + p.y) * 10.0) * exp(-r * 3.8) + exp(-abs(p.x - p.y) * 10.0) * exp(-r * 3.8);
+      float star = clamp(core * 0.95 + (crossH + crossV) * 0.85 + diag * 0.35, 0.0, 1.0);
+      float fade = smoothstep(1.0, 0.25, r);
+      float alpha = star * fade * u_opacity;
+      if (alpha < 0.01) discard;
+      vec3 sparkleRgb = mix(u_color.rgb, vec3(1.0, 0.99, 0.96), clamp(core * 1.15, 0.0, 1.0));
+      outColor = vec4(sparkleRgb, alpha * u_color.a);
       return;
     }
     vec4 texColor = texture(u_tex, v_uv);
@@ -681,7 +696,17 @@ export class Live2DWebGL2Renderer {
 
     let blushDrawn = false;
     let bangsShadowDrawn = false;
+    let starryDrawn = false;
     const hasCustomBlushLayer = [...computed.values()].some((e) => e.part.role === 'cheek_blush');
+    const hasCustomStarryLayer = [...computed.values()].some(
+      (e) => e.part.role === 'eye_l_starry' || e.part.role === 'eye_r_starry'
+    );
+    const scleraLPart = [...computed.values()].find((e) => e.part.role === 'eye_l_sclera');
+    const scleraRPart = [...computed.values()].find((e) => e.part.role === 'eye_r_sclera');
+    if (!hasCustomStarryLayer && params.eyeStarry > 0.04) {
+      if (scleraLPart) ensureStencilId(scleraLPart.part.id);
+      if (scleraRPart) ensureStencilId(scleraRPart.part.id);
+    }
 
     for (const part of sortedParts) {
       const shouldDrawBlush =
@@ -691,6 +716,19 @@ export class Live2DWebGL2Renderer {
         gl.disable(gl.STENCIL_TEST);
         this.drawCheekBlush(model.landmarks, params, physics, headCage, aspect);
         blushDrawn = true;
+      }
+
+      if (!starryDrawn && !hasCustomStarryLayer && params.eyeStarry > 0.04 && part.zIndex >= 55) {
+        this.drawProceduralStarryEyes(
+          model.landmarks,
+          params,
+          physics,
+          headCage,
+          aspect,
+          scleraLPart ? stencilIdByPartId.get(scleraLPart.part.id) || 0 : 0,
+          scleraRPart ? stencilIdByPartId.get(scleraRPart.part.id) || 0 : 0
+        );
+        starryDrawn = true;
       }
 
       // Dynamic Anime Bangs Forehead Cast Shadow (LangCore pass u_mode == 3)
@@ -1236,33 +1274,42 @@ export class Live2DWebGL2Renderer {
       }
 
       // 3) Unified 3x3 Head Warp Cage + 2.5D Micro-Parallax (Ears Reverse, Nose +1.24) + Isotropic Roll
-      if (headBlend > 0.001) {
+      // For independent cylindrical `neck` layers, taper head follow smoothly from 0 at collarbone to ~0.9 at chin
+      // so the collarbone stays 100% welded to the torso and raised collarbone hands never clip!
+      const effectiveHeadBlend =
+        part.role === 'neck'
+          ? headBlend * smoothstep(lm.headPivot.y + 0.032, lm.headPivot.y - 0.004, uy)
+          : headBlend;
+
+      if (effectiveHeadBlend > 0.001) {
         evalHeadWarpCage(headCage, x, y, cageDelta);
-        x += cageDelta[0] * headBlend;
-        y += cageDelta[1] * headBlend;
+        x += cageDelta[0] * effectiveHeadBlend;
+        y += cageDelta[1] * effectiveHeadBlend;
 
         const microScale = 0.55;
         if (part.role === 'nose') {
           // LangCore +1.24 nose stereo parallax
-          x += ax * 0.145 * Rx * cornerDamp * headBlend;
-          y += -ay * 0.08 * Ry * cornerDamp * headBlend;
+          x += ax * 0.145 * Rx * cornerDamp * effectiveHeadBlend;
+          y += -ay * 0.08 * Ry * cornerDamp * effectiveHeadBlend;
         } else if (part.role === 'ear_l' || part.role === 'ear_r') {
           // Reverse parallax: ears tuck behind cheeks on head yaw
-          x -= ax * 0.13 * Rx * cornerDamp * headBlend;
-          y += ay * 0.05 * Ry * cornerDamp * headBlend;
+          x -= ax * 0.13 * Rx * cornerDamp * effectiveHeadBlend;
+          y += ay * 0.05 * Ry * cornerDamp * effectiveHeadBlend;
         } else if (part.role === 'front_hair' || part.role === 'accessory' || part.role === 'headwear') {
-          x += ax * 0.055 * Rx * cornerDamp * microScale * headBlend;
-          y += -ay * 0.032 * Ry * cornerDamp * microScale * headBlend;
+          x += ax * 0.055 * Rx * cornerDamp * microScale * effectiveHeadBlend;
+          y += -ay * 0.032 * Ry * cornerDamp * microScale * effectiveHeadBlend;
         } else if (part.role === 'back_hair' || part.role === 'back_hair_mid') {
           const upperWeight = smoothstep(lm.headPivot.y + 0.35, lm.headCenter.y - 0.02, uy);
           x -= ax * 0.17 * Rx * cornerDamp * microScale * (0.35 + 0.65 * upperWeight);
           y += ay * 0.09 * Ry * cornerDamp * microScale * upperWeight;
         } else if (isFaceFeature) {
-          x += ax * 0.028 * Rx * cornerDamp * microScale * headBlend;
-          y += -ay * 0.018 * Ry * cornerDamp * microScale * headBlend;
+          x += ax * 0.028 * Rx * cornerDamp * microScale * effectiveHeadBlend;
+          y += -ay * 0.018 * Ry * cornerDamp * microScale * effectiveHeadBlend;
         }
 
-        const [rx, ry] = rotateIsotropic(x, y, lm.headPivot.x, lm.headPivot.y, cosH, sinH, aspect);
+        const cRot = part.role === 'neck' ? Math.cos(azRad * effectiveHeadBlend) : cosH;
+        const sRot = part.role === 'neck' ? Math.sin(azRad * effectiveHeadBlend) : sinH;
+        const [rx, ry] = rotateIsotropic(x, y, lm.headPivot.x, lm.headPivot.y, cRot, sRot, aspect);
         x = rx;
         y = ry;
       }
@@ -1272,10 +1319,15 @@ export class Live2DWebGL2Renderer {
       if (part.role === 'arm_l' || part.role === 'arm_r') {
         const isL = part.role === 'arm_l';
         const shoulder = isL ? (lm.shoulderL || { x: 0.38, y: lm.headPivot.y + 0.05 }) : (lm.shoulderR || { x: 0.62, y: lm.headPivot.y + 0.05 });
-        const armAngle = ((isL ? p.armL : p.armR) * 0.14 + (isL ? -1 : 1) * p.breath * 0.018);
+        const isBodyContactPose = Boolean(part.armPose && part.armPose !== 'default');
+        // Raised body-contact poses (collarbone / hip / queen) use tight micro-breathing motion so fingertips stay anchored cleanly on collarbone/waist
+        const armAngle = isBodyContactPose
+          ? (isL ? p.armL : p.armR) * 0.022 + (isL ? -1 : 1) * p.breath * 0.007
+          : (isL ? p.armL : p.armR) * 0.14 + (isL ? -1 : 1) * p.breath * 0.018;
         const [arx, ary] = rotateIsotropic(x, y, shoulder.x, shoulder.y, Math.cos(armAngle), Math.sin(armAngle), aspect);
         x = arx;
         y = ary;
+        y -= p.breath * 0.0085 * torsoWeight;
       } else if (part.role === 'body' || part.role === 'dress' || part.role === 'coat') {
         const ndx = (ux - lm.headPivot.x) / neckRadiusX;
         const ndy = (uy - (lm.headPivot.y - neckRadiusY * 0.15)) / neckRadiusY;
@@ -1302,15 +1354,16 @@ export class Live2DWebGL2Renderer {
         y -= p.breath * 0.0075;
       }
 
-      // 5) Global Body Sway (isotropic rotation around lower spine)
+      // 5) Global Body Sway (isotropic rotation around lower spine + vertical pitch bow/lift)
       {
         const spineX = 0.5;
         const spineY = 0.98;
         const liftFactor = Math.max(0, 1.0 - uy);
         const leanX = bodyX * 0.036 * liftFactor;
+        const pitchY = -(p.bodyAngleY / 10.0) * 0.028 * liftFactor;
         const [bx, by] = rotateIsotropic(x, y, spineX, spineY, cosB, sinB, aspect);
         x = bx + leanX;
-        y = by;
+        y = by + pitchY;
       }
 
       // 6) Click Bounce ("ぴょん") global hop & elastic stretch
@@ -1366,8 +1419,9 @@ export class Live2DWebGL2Renderer {
       cy = ryH - p.breath * 0.0075;
 
       const [bx, by] = rotateIsotropic(cx, cy, 0.5, 0.98, cosB, sinB, aspect);
-      cx = bx + (p.bodyAngleX / 12.0) * 0.036 * (1 - cy);
-      cy = by + phys.bounce.offsetY * 0.042;
+      const liftFactor = Math.max(0, 1 - cy);
+      cx = bx + (p.bodyAngleX / 12.0) * 0.036 * liftFactor;
+      cy = by - (p.bodyAngleY / 10.0) * 0.028 * liftFactor + phys.bounce.offsetY * 0.042;
 
       const quad = new Float32Array([
         cx - rx, cy - ry,
@@ -1380,6 +1434,101 @@ export class Live2DWebGL2Renderer {
       gl.vertexAttribPointer(this.locPos, 2, gl.FLOAT, false, 0, 0);
       gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
     }
+  }
+
+  private drawProceduralStarryEyes(
+    lm: AvatarLandmarks,
+    p: RigParams,
+    phys: PhysicsState,
+    headCage: HeadWarpCage,
+    aspect: number,
+    stencilL: number,
+    stencilR: number
+  ): void {
+    const gl = this.gl;
+    const azRad = ((p.angleZ * Math.PI) / 180.0) * 0.78;
+    const bodyZRad = ((p.bodyAngleZ * Math.PI) / 180.0) * 0.52;
+    const cosH = Math.cos(azRad);
+    const sinH = Math.sin(azRad);
+    const cosB = Math.cos(bodyZRad);
+    const sinB = Math.sin(bodyZRad);
+    const shimmer = 0.88 + 0.12 * Math.sin(phys.windPhase * 3.4);
+
+    gl.uniform1i(this.uUseMask, 0);
+    gl.uniform1i(this.uUseHsl, 0);
+    gl.uniform1i(this.uMode, 4);
+    gl.uniform4f(this.uColor, 1.0, 0.94, 0.74, 1.0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.blushUvBuf);
+    gl.vertexAttribPointer(this.locUv, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.blushAlphaBuf);
+    gl.vertexAttribPointer(this.locAlpha, 1, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.blushIdxBuf);
+
+    const eyes = [
+      { eye: lm.leftEye, open: p.eyeLOpen, stencil: stencilL, offsetSign: -1 },
+      { eye: lm.rightEye, open: p.eyeROpen, stencil: stencilR, offsetSign: 1 },
+    ];
+    const cageDelta: [number, number] = [0, 0];
+
+    for (const item of eyes) {
+      const vis = smoothstep(0.18, 0.45, item.open) * p.eyeStarry * shimmer;
+      if (vis <= 0.01) continue;
+
+      if (item.stencil > 0) {
+        gl.enable(gl.STENCIL_TEST);
+        gl.stencilFunc(gl.EQUAL, item.stencil, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+        gl.stencilMask(0x00);
+      } else {
+        gl.disable(gl.STENCIL_TEST);
+      }
+
+      const gx = p.eyeBallX * item.eye.w * 0.17 + phys.eyeJellyX * item.eye.w * 0.08;
+      const gy = -p.eyeBallY * item.eye.h * 0.14 + phys.eyeJellyY * item.eye.h * 0.08;
+
+      // Primary 4-point diamond star in iris center + subtle secondary upper-corner glint
+      const stars = [
+        { dx: gx, dy: gy + item.eye.h * 0.02, rx: item.eye.w * 0.28, ry: item.eye.h * 0.46, op: vis * 0.94 },
+        {
+          dx: gx + item.offsetSign * item.eye.w * 0.16,
+          dy: gy - item.eye.h * 0.14,
+          rx: item.eye.w * 0.14,
+          ry: item.eye.h * 0.24,
+          op: vis * 0.65,
+        },
+      ];
+
+      for (const st of stars) {
+        const sx = item.eye.x + st.dx;
+        const sy = item.eye.y + st.dy;
+        evalHeadWarpCage(headCage, sx, sy, cageDelta);
+        let cx = sx + cageDelta[0];
+        let cy = sy + cageDelta[1];
+
+        const [rxH, ryH] = rotateIsotropic(cx, cy, lm.headPivot.x, lm.headPivot.y, cosH, sinH, aspect);
+        cx = rxH;
+        cy = ryH - p.breath * 0.0075;
+
+        const [bx, by] = rotateIsotropic(cx, cy, 0.5, 0.98, cosB, sinB, aspect);
+        const liftFactor = Math.max(0, 1 - cy);
+        cx = bx + (p.bodyAngleX / 12.0) * 0.036 * liftFactor;
+        cy = by - (p.bodyAngleY / 10.0) * 0.028 * liftFactor + phys.bounce.offsetY * 0.042;
+
+        gl.uniform1f(this.uOpacity, st.op);
+        const quad = new Float32Array([
+          cx - st.rx, cy - st.ry,
+          cx + st.rx, cy - st.ry,
+          cx - st.rx, cy + st.ry,
+          cx + st.rx, cy + st.ry,
+        ]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.blushPosBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, quad, gl.DYNAMIC_DRAW);
+        gl.vertexAttribPointer(this.locPos, 2, gl.FLOAT, false, 0, 0);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      }
+    }
+    gl.disable(gl.STENCIL_TEST);
   }
 
   public dispose(): void {

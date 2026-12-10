@@ -10,13 +10,17 @@ export interface IdleActDelta {
   angleY?: number;
   angleZ?: number;
   bodyAngleX?: number;
+  bodyAngleY?: number;
   bodyAngleZ?: number;
   eyeBallX?: number;
   eyeBallY?: number;
   eyeLScale?: number;
   eyeRScale?: number;
+  eyeSmileAdd?: number;
+  eyeStarryAdd?: number;
   browY?: number;
   mouthOpenY?: number;
+  mouthFormAdd?: number;
   cheekBlushAdd?: number;
   windAdd?: number;
 }
@@ -218,9 +222,55 @@ export const IDLE_ACTS: IdleActSpec[] = [
         bodyAngleZ: dir * 2.0 * nod * env,
         eyeLScale: 1 - 0.22 * Math.max(0, -nod) * env,
         eyeRScale: 1 - 0.22 * Math.max(0, -nod) * env,
+        eyeSmileAdd: 0.42 * env,
         browY: 0.32 * env,
         mouthOpenY: 0.34 * env,
         cheekBlushAdd: 0.3 * env,
+      };
+    },
+  },
+  {
+    id: 'starry_wonder',
+    label: '星芒憧憬',
+    labelEn: 'Starry Wonder',
+    durationMs: 2900,
+    evaluate(t, dir) {
+      const env = bell(t, 0.2, 0.8);
+      return {
+        angleX: dir * 8 * Math.sin(t * Math.PI) * env,
+        angleY: 7.5 * env,
+        angleZ: dir * 6 * env,
+        bodyAngleY: 2.2 * env,
+        eyeBallX: dir * 0.26 * env,
+        eyeBallY: 0.36 * env,
+        eyeStarryAdd: 0.85 * env,
+        eyeSmileAdd: 0.35 * env,
+        browY: 0.52 * env,
+        mouthOpenY: 0.38 * bell(t, 0.28, 0.72),
+        mouthFormAdd: 0.4 * env,
+        cheekBlushAdd: 0.36 * env,
+      };
+    },
+  },
+  {
+    id: 'soft_giggle',
+    label: '眯眼轻笑',
+    labelEn: 'Soft Giggle',
+    durationMs: 2400,
+    evaluate(t, dir) {
+      const env = bell(t, 0.18, 0.82);
+      const pulse = Math.abs(Math.sin(t * Math.PI * 4));
+      return {
+        angleY: 4.5 * pulse * env,
+        angleZ: dir * 7.5 * Math.sin(t * Math.PI * 1.5) * env,
+        bodyAngleZ: dir * 2.4 * Math.sin(t * Math.PI * 1.5) * env,
+        eyeLScale: 1 - 0.82 * env,
+        eyeRScale: 1 - 0.82 * env,
+        eyeSmileAdd: 0.92 * env,
+        browY: 0.36 * env,
+        mouthOpenY: (0.22 + 0.36 * pulse) * env,
+        mouthFormAdd: 0.6 * env,
+        cheekBlushAdd: 0.44 * env,
       };
     },
   },
@@ -281,6 +331,7 @@ export function createIdleDirector(now: number): IdleDirectorState {
 }
 
 export interface IdleStepResult {
+  activeActId: string | null;
   activeLabel: string | null;
   triggerBounceStrength: number | null;
 }
@@ -336,7 +387,7 @@ export function stepIdleDirector(
   }
 
   if (director.blendWeight <= 0.004) {
-    return { activeLabel: null, triggerBounceStrength: null };
+    return { activeActId: null, activeLabel: null, triggerBounceStrength: null };
   }
 
   const w = director.blendWeight;
@@ -346,6 +397,7 @@ export function stepIdleDirector(
   const microScale = director.currentAct ? 0.42 : 1.0;
   applyDelta(target, micro, w * microScale, ew * microScale);
 
+  let activeActId: string | null = null;
   let activeLabel: string | null = null;
   const act = director.currentAct;
   if (act) {
@@ -355,7 +407,8 @@ export function stepIdleDirector(
       director.bounceFired = false;
       director.nextActAt = now + 1150 + Math.random() * 1450;
     } else {
-      activeLabel = act.label;
+      activeActId = act.id;
+      activeLabel = act.labelEn;
       if (act.bounceAt !== undefined && !director.bounceFired && t >= act.bounceAt) {
         director.bounceFired = true;
         triggerBounceStrength = act.bounceStrength ?? 1.0;
@@ -365,7 +418,7 @@ export function stepIdleDirector(
     }
   }
 
-  return { activeLabel, triggerBounceStrength };
+  return { activeActId, activeLabel, triggerBounceStrength };
 }
 
 function applyDelta(
@@ -385,6 +438,9 @@ function applyDelta(
   }
   if (d.bodyAngleX !== undefined) {
     target.bodyAngleX = Math.max(-15, Math.min(15, target.bodyAngleX + d.bodyAngleX * poseWeight));
+  }
+  if (d.bodyAngleY !== undefined) {
+    target.bodyAngleY = Math.max(-10, Math.min(10, target.bodyAngleY + d.bodyAngleY * poseWeight));
   }
   if (d.bodyAngleZ !== undefined) {
     target.bodyAngleZ = Math.max(-12, Math.min(12, target.bodyAngleZ + d.bodyAngleZ * poseWeight));
@@ -408,6 +464,13 @@ function applyDelta(
       const s = 1 - (1 - d.eyeRScale) * exprWeight;
       target.eyeROpen = Math.max(0, Math.min(1.25, target.eyeROpen * s));
     }
+    if (d.eyeSmileAdd !== undefined) {
+      target.eyeLSmile = Math.max(0, Math.min(1, target.eyeLSmile + d.eyeSmileAdd * exprWeight));
+      target.eyeRSmile = Math.max(0, Math.min(1, target.eyeRSmile + d.eyeSmileAdd * exprWeight));
+    }
+    if (d.eyeStarryAdd !== undefined) {
+      target.eyeStarry = Math.max(0, Math.min(1, target.eyeStarry + d.eyeStarryAdd * exprWeight));
+    }
     if (d.browY !== undefined) {
       target.browY = Math.max(-1, Math.min(1, target.browY + d.browY * exprWeight));
       target.browLY = target.browY;
@@ -415,6 +478,9 @@ function applyDelta(
     }
     if (d.mouthOpenY !== undefined) {
       target.mouthOpenY = Math.max(target.mouthOpenY, d.mouthOpenY * exprWeight);
+    }
+    if (d.mouthFormAdd !== undefined) {
+      target.mouthForm = Math.max(-1, Math.min(1, target.mouthForm + d.mouthFormAdd * exprWeight));
     }
     if (d.cheekBlushAdd !== undefined) {
       target.cheekBlush = Math.max(0, Math.min(1, target.cheekBlush + d.cheekBlushAdd * exprWeight));

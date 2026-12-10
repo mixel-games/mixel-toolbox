@@ -301,11 +301,33 @@ export type ExpressionId =
   | 'wink'
   | 'surprised'
   | 'sleepy'
-  | 'smug';
+  | 'smug'
+  | 'pout'
+  | 'starstruck'
+  | 'melancholy'
+  | 'fierce'
+  | 'curious'
+  | 'giggle'
+  | 'daydream'
+  | 'shock';
 
 export type VowelId = 'REST' | 'A' | 'I' | 'U' | 'E' | 'O';
-export type MotionId = 'nod' | 'tilt' | 'talk' | 'breeze' | 'bounce';
+export type MotionId =
+  | 'nod'
+  | 'tilt'
+  | 'talk'
+  | 'breeze'
+  | 'bounce'
+  | 'shake_no'
+  | 'gasp'
+  | 'laugh'
+  | 'shy_fidget'
+  | 'sigh'
+  | 'greet_bow'
+  | 'look_around';
 export type StageBackground = 'paper' | 'grid' | 'chroma' | 'ink' | 'scene';
+export type StageLighting = 'atelier' | 'prism' | 'sunset' | 'moonlight' | 'flat';
+export type CameraPresetId = 'full' | 'bust' | 'closeup';
 export type TrackingMode = 'auto' | 'cursor' | 'webcam' | 'manual';
 
 export interface ViewerSettings {
@@ -318,6 +340,8 @@ export interface ViewerSettings {
   showMesh: boolean;
   editLandmarks: boolean;
   background: StageBackground;
+  lighting?: StageLighting;
+  showDirectorFrame?: boolean;
   animePassesEnabled: boolean;
 }
 

@@ -1,47 +1,59 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Camera,
+  Clapperboard,
   Crosshair,
   Eye,
+  Film,
   Grid3X3,
   Mic,
+  Play,
   RotateCcw,
   Shield,
   Shirt,
   Sliders,
   Smile,
   Sparkles,
+  Square,
+  Sun,
   Timer,
   Wind,
 } from 'lucide-react';
 import {
   EXPRESSION_PRESETS,
   MOTION_PRESETS,
+  SHOWREEL_PRESETS,
   VOWEL_PRESETS,
   type ArmPoseId,
   type AvatarModel,
+  type ExpressionGroup,
   type ExpressionId,
   type FaceTrackingConfig,
   type MotionId,
   type RigParams,
   type StageBackground,
+  type StageLighting,
   type TrackingTelemetry,
   type ViewerSettings,
   type VowelId,
   type WardrobeSlotId,
   type WardrobeState,
 } from '@mixel/live2d-engine';
-import type { StudioStrings } from '../i18n/translations';
+import type { LocaleId, StudioStrings } from '../i18n/translations';
 
 export type InspectorTab = 'expr' | 'params' | 'wardrobe' | 'physics' | 'rig';
 
 interface RightInspectorProps {
   t: StudioStrings;
+  locale: LocaleId;
   model: AvatarModel;
   activeTab: InspectorTab;
   onTabChange: (tab: InspectorTab) => void;
   params: RigParams;
   activeExpression: ExpressionId;
+  expressionIntensity: number;
+  activeMotionId: MotionId | null;
+  activeShowreelId: string | null;
   activeVowel: VowelId;
   settings: ViewerSettings;
   trackingConfig: FaceTrackingConfig;
@@ -53,8 +65,11 @@ interface RightInspectorProps {
   blinkSlowMo: boolean;
   isMobileDrawer?: boolean;
   onSelectExpression: (id: ExpressionId) => void;
+  onExpressionIntensityChange: (val: number) => void;
   onSelectVowel: (id: VowelId) => void;
   onTriggerMotion: (id: MotionId) => void;
+  onRunShowreel: (id: string) => void;
+  onStopShowreel: () => void;
   onTriggerBlink: (doubleBlink?: boolean) => void;
   onToggleBlinkSlowMo: () => void;
   onParamChange: (key: keyof RigParams, val: number) => void;
@@ -64,26 +79,16 @@ interface RightInspectorProps {
   onCalibrateNeutral: () => void;
   onEquipWardrobe: (slot: WardrobeSlotId, itemId: string) => void;
   onSelectArmPose: (pose: ArmPoseId) => void;
+  onSwitchToSerena: () => void;
 }
 
-const SLOT_LABELS: Record<WardrobeSlotId, string> = {
-  eyes: '宝石美瞳 / 异色瞳',
-  hair: '发型与发色',
-  dress: '礼服 / 主装',
-  coat: '披肩 / 外套',
-  socks: '丝袜 / 腿饰',
-  shoes: '高跟鞋履',
-  necklace: '颈饰 / 锁骨链',
-  headwear: '头饰 / 角冠',
-  wings: '光翼 / 背饰',
-};
-
-const ARM_POSE_LABELS: Record<ArmPoseId, string> = {
-  default: '自然垂臂',
-  hip: '女王叉腰',
-  collarbone: '轻抚锁骨',
-  queen: '高定双姿',
-};
+const LIGHTING_OPTIONS: Array<{ id: StageLighting; swatch: string }> = [
+  { id: 'atelier', swatch: 'linear-gradient(135deg,#e6cb99,#3f3729)' },
+  { id: 'prism', swatch: 'linear-gradient(135deg,#45e0c8,#a855f7)' },
+  { id: 'sunset', swatch: 'linear-gradient(135deg,#fb923c,#f43f5e)' },
+  { id: 'moonlight', swatch: 'linear-gradient(135deg,#7dd3fc,#1d4ed8)' },
+  { id: 'flat', swatch: 'linear-gradient(135deg,#475569,#1e293b)' },
+];
 
 const SliderRow: React.FC<{
   label: string;
@@ -94,10 +99,10 @@ const SliderRow: React.FC<{
   unit?: string;
   onChange: (v: number) => void;
 }> = ({ label, value, min, max, step = 0.01, unit = '', onChange }) => (
-  <div className="space-y-1">
+  <div className="space-y-1.5">
     <div className="flex items-center justify-between text-[11px]">
       <span className="text-[var(--mx-text-muted)]">{label}</span>
-      <span className="font-mono-num font-semibold">
+      <span className="font-mono-num font-semibold text-[var(--mx-text)]">
         {value.toFixed(step >= 0.5 ? 1 : 2)}
         {unit}
       </span>
@@ -109,18 +114,22 @@ const SliderRow: React.FC<{
       step={step}
       value={value}
       onChange={(e) => onChange(parseFloat(e.target.value))}
-      className="w-full mx-range h-1.5 rounded-lg cursor-pointer"
+      className="w-full mx-range cursor-pointer"
     />
   </div>
 );
 
 export const RightInspector: React.FC<RightInspectorProps> = ({
   t,
+  locale,
   model,
   activeTab,
   onTabChange,
   params,
   activeExpression,
+  expressionIntensity,
+  activeMotionId,
+  activeShowreelId,
   activeVowel,
   settings,
   trackingConfig,
@@ -132,8 +141,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   blinkSlowMo,
   isMobileDrawer = false,
   onSelectExpression,
+  onExpressionIntensityChange,
   onSelectVowel,
   onTriggerMotion,
+  onRunShowreel,
+  onStopShowreel,
   onTriggerBlink,
   onToggleBlinkSlowMo,
   onParamChange,
@@ -143,60 +155,71 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onCalibrateNeutral,
   onEquipWardrobe,
   onSelectArmPose,
+  onSwitchToSerena,
 }) => {
+  const [exprFilter, setExprFilter] = useState<'all' | ExpressionGroup>('all');
+  const isZh = locale === 'zh-CN' || locale === 'zh-TW';
+
   const tabs: Array<{ id: InspectorTab; label: string; icon: React.ReactNode }> = [
     { id: 'expr', label: t.tabExpr, icon: <Smile className="w-3.5 h-3.5" /> },
-    { id: 'params', label: t.tabParams, icon: <Sliders className="w-3.5 h-3.5" /> },
     { id: 'wardrobe', label: t.tabWardrobe, icon: <Shirt className="w-3.5 h-3.5" /> },
+    { id: 'params', label: t.tabParams, icon: <Sliders className="w-3.5 h-3.5" /> },
     { id: 'physics', label: t.tabPhysics, icon: <Wind className="w-3.5 h-3.5" /> },
     { id: 'rig', label: t.tabRig, icon: <Crosshair className="w-3.5 h-3.5" /> },
   ];
 
   const backdrops: Array<{ id: StageBackground; label: string }> = [
-    { id: 'paper', label: t.stagePaper },
-    { id: 'grid', label: t.stageGrid },
-    { id: 'chroma', label: t.stageChroma },
-    { id: 'ink', label: t.stageInk },
-    ...(model.pseudo3DBackdrop?.length ? [{ id: 'scene' as StageBackground, label: '伪3D圣殿' }] : []),
+    { id: 'ink', label: t.stageBackdrops.ink },
+    { id: 'paper', label: t.stageBackdrops.paper },
+    { id: 'grid', label: t.stageBackdrops.grid },
+    { id: 'chroma', label: t.stageBackdrops.chroma },
+    ...(model.pseudo3DBackdrop?.length ? [{ id: 'scene' as StageBackground, label: t.stageBackdrops.scene }] : []),
   ];
+
+  const filteredExpressions =
+    exprFilter === 'all'
+      ? EXPRESSION_PRESETS
+      : EXPRESSION_PRESETS.filter((ex) => ex.group === exprFilter);
+
+  const activeLighting: StageLighting = settings.lighting ?? 'atelier';
 
   return (
     <aside
       className={`${
         isMobileDrawer
           ? 'w-full h-full'
-          : 'w-[296px] shrink-0 h-full border-l border-[var(--mx-border)]'
+          : 'w-[310px] shrink-0 h-full border-l border-[var(--mx-border)]'
       } bg-[var(--mx-surface)] flex flex-col z-20 text-[var(--mx-text)]`}
     >
-      {/* 5-Tab Bar */}
+      {/* 5-Tab Studio Bar */}
       {!isMobileDrawer && (
-        <div className="grid grid-cols-5 border-b border-[var(--mx-border)] p-1 gap-0.5 bg-[var(--mx-bg-soft)]">
+        <div className="grid grid-cols-5 border-b border-[var(--mx-border)] p-1.5 gap-1 bg-[var(--mx-bg-soft)]">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => onTabChange(tab.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-semibold transition cursor-pointer ${
                 activeTab === tab.id
                   ? 'mx-chip-active border'
                   : 'text-[var(--mx-text-muted)] hover:text-[var(--mx-text)] border border-transparent'
               }`}
             >
               {tab.icon}
-              <span>{tab.label}</span>
+              <span className="truncate max-w-full px-0.5">{tab.label}</span>
             </button>
           ))}
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto studio-scroll p-3.5 space-y-4">
-        {/* TAB 1: EXPRESSIONS, AIUEO VOWELS & MOTIONS */}
+      <div className="flex-1 overflow-y-auto studio-scroll p-3.5 pb-14 space-y-4">
+        {/* TAB 1: PERFORMANCE — 16 EXPRESSIONS, INTENSITY, 12 MOTIONS, SHOWREELS & AIUEO */}
         {activeTab === 'expr' && (
           <>
-            <section className="space-y-2">
+            <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
-                  {t.expressions}
+                  {t.expressionsTitle}
                 </h3>
                 <button
                   type="button"
@@ -207,39 +230,89 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   {t.resetAll}
                 </button>
               </div>
+
+              {/* Mood Category Filter Pills */}
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {(['all', 'warm', 'playful', 'dramatic', 'calm'] as const).map((grp) => (
+                  <button
+                    key={grp}
+                    type="button"
+                    onClick={() => setExprFilter(grp)}
+                    className={`shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-semibold border transition cursor-pointer ${
+                      exprFilter === grp
+                        ? 'mx-btn-pearl border-transparent'
+                        : 'border-[var(--mx-border)] text-[var(--mx-text-muted)] hover:text-[var(--mx-text)]'
+                    }`}
+                  >
+                    {t.expressionGroups[grp]}
+                  </button>
+                ))}
+              </div>
+
+              {/* 16 Expression Cards */}
               <div className="grid grid-cols-2 gap-1.5">
-                {EXPRESSION_PRESETS.map((ex) => {
+                {filteredExpressions.map((ex) => {
                   const active = activeExpression === ex.id;
+                  const copy = t.expressions[ex.id];
                   return (
                     <button
                       key={ex.id}
                       type="button"
                       onClick={() => onSelectExpression(ex.id)}
-                      className={`rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
+                      className={`relative rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
                         active
                           ? 'mx-chip-active'
                           : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-border-strong)]'
                       }`}
                     >
-                      <div className="text-xs font-semibold text-[var(--mx-text)] flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ex.accent }} />
-                        {ex.label}
+                      <div className="text-[11.5px] font-semibold text-[var(--mx-text)] flex items-center gap-1.5 pr-4">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: ex.accent }}
+                        />
+                        <span className="truncate">{copy.label}</span>
                       </div>
-                      <div className="text-[10px] text-[var(--mx-text-muted)] mt-0.5">{ex.sublabel}</div>
+                      <div className="text-[9.5px] text-[var(--mx-text-muted)] mt-0.5 truncate">
+                        {copy.sub}
+                      </div>
+                      {ex.hotkey && (
+                        <span className="absolute top-1.5 right-2 text-[9px] font-mono-num text-[var(--mx-text-faint)]">
+                          {ex.hotkey}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
 
+              {/* Expression Intensity Slider */}
+              <div className="rounded-xl border border-[var(--mx-border)] bg-[var(--mx-bg-soft)]/70 px-3 py-2 space-y-1">
+                <div className="flex items-center justify-between text-[10.5px]">
+                  <span className="text-[var(--mx-text-muted)] font-medium">{t.expressionIntensity}</span>
+                  <span className="font-mono-num font-semibold text-[var(--mx-champagne)]">
+                    {Math.round(expressionIntensity * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.25}
+                  max={1.45}
+                  step={0.05}
+                  value={expressionIntensity}
+                  onChange={(e) => onExpressionIntensityChange(parseFloat(e.target.value))}
+                  className="w-full mx-range cursor-pointer"
+                />
+              </div>
+
               {/* Eyelid Curtain Blink Inspector Bar */}
-              <div className="grid grid-cols-2 gap-1.5 pt-1">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => onTriggerBlink(false)}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl mx-btn-ghost py-1.5 px-2 text-[11px] font-medium cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
-                  <span>测试帘幕眨眼</span>
+                  <span>{t.blinkBtn}</span>
                 </button>
                 <button
                   type="button"
@@ -251,15 +324,91 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   }`}
                 >
                   <Timer className="w-3.5 h-3.5" />
-                  <span>{blinkSlowMo ? '0.25× 慢放中' : '0.25× 慢放检视'}</span>
+                  <span>{blinkSlowMo ? t.slowMoActive : t.slowMoBtn}</span>
                 </button>
               </div>
             </section>
 
+            {/* Procedural Motions (12) */}
+            <section className="space-y-2 pt-2 border-t border-[var(--mx-border)]">
+              <div className="flex items-center gap-1.5">
+                <Clapperboard className="w-3.5 h-3.5 text-[var(--mx-cyan)]" />
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
+                  {t.motionsTitle}
+                </h3>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {MOTION_PRESETS.map((m) => {
+                  const copy = t.motions[m.id];
+                  const active = activeMotionId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => onTriggerMotion(m.id)}
+                      className={`rounded-xl border py-1.5 px-1.5 text-center transition cursor-pointer ${
+                        active
+                          ? 'mx-chip-cyan'
+                          : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-champagne)]'
+                      }`}
+                    >
+                      <div className="text-[11px] font-semibold truncate">{copy.label}</div>
+                      <div className="text-[9px] text-[var(--mx-text-muted)] truncate">{copy.sub}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Showreel Sequencer Cues */}
+            <section className="space-y-2 pt-2 border-t border-[var(--mx-border)]">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Film className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
+                    {t.directorShowreels}
+                  </h3>
+                </div>
+                {activeShowreelId && (
+                  <button
+                    type="button"
+                    onClick={onStopShowreel}
+                    className="text-[10px] font-semibold text-rose-400 hover:underline cursor-pointer"
+                  >
+                    {t.directorStopReel}
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {SHOWREEL_PRESETS.map((reel) => {
+                  const running = activeShowreelId === reel.id;
+                  return (
+                    <button
+                      key={reel.id}
+                      type="button"
+                      onClick={() => (running ? onStopShowreel() : onRunShowreel(reel.id))}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-semibold transition cursor-pointer ${
+                        running
+                          ? 'mx-chip-cyan'
+                          : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-champagne)]'
+                      }`}
+                    >
+                      {running ? (
+                        <Square className="w-3 h-3 fill-current shrink-0" />
+                      ) : (
+                        <Play className="w-3 h-3 fill-current shrink-0 text-[var(--mx-champagne)]" />
+                      )}
+                      <span className="truncate">{t.showreels[reel.id] || reel.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
             {/* AIUEO VBridger Vowel Bar */}
-            <section className="space-y-2">
+            <section className="space-y-2 pt-2 border-t border-[var(--mx-border)]">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
-                {t.vowels}
+                {t.vowelsTitle}
               </h3>
               <div className="grid grid-cols-6 gap-1">
                 {VOWEL_PRESETS.map((v) => {
@@ -275,71 +424,67 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                           : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-border-strong)]'
                       }`}
                     >
-                      <div className="text-xs font-bold leading-none">{v.label}</div>
-                      <div className="text-[9px] opacity-75 mt-0.5">{v.kana}</div>
+                      <div className="text-xs font-bold leading-none">{t.vowels[v.id]}</div>
+                      <div className="text-[9px] opacity-70 mt-0.5">{v.kana}</div>
                     </button>
                   );
                 })}
               </div>
             </section>
-
-            {/* Procedural Motions */}
-            <section className="space-y-2">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
-                {t.motions}
-              </h3>
-              <div className="grid grid-cols-3 gap-1.5">
-                {MOTION_PRESETS.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => onTriggerMotion(m.id)}
-                    className="rounded-xl border border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-champagne)] py-1.5 px-2 text-center transition cursor-pointer"
-                  >
-                    <div className="text-[11.5px] font-semibold">{m.label}</div>
-                    <div className="text-[9.5px] text-[var(--mx-text-muted)]">{m.sublabel}</div>
-                  </button>
-                ))}
-              </div>
-            </section>
           </>
         )}
 
-        {/* TAB 2: FINE PARAMETERS */}
+        {/* TAB 2: FINE PARAMETERS (SCULPT) */}
         {activeTab === 'params' && (
           <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
+                {t.paramGroupHead}
+              </div>
+              <button
+                type="button"
+                onClick={onResetParams}
+                className="inline-flex items-center gap-1 text-[10.5px] text-[var(--mx-champagne)] hover:underline cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                {t.resetAll}
+              </button>
+            </div>
             <div className="space-y-2.5">
-              <div className="text-[11px] font-bold text-[var(--mx-text-muted)]">头部姿态 (Angle X/Y/Z)</div>
-              <SliderRow label="左右转头 X" value={params.angleX} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleX', v)} />
-              <SliderRow label="抬头低头 Y" value={params.angleY} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleY', v)} />
-              <SliderRow label="歪头倾斜 Z" value={params.angleZ} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleZ', v)} />
+              <SliderRow label={t.paramAngleX} value={params.angleX} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleX', v)} />
+              <SliderRow label={t.paramAngleY} value={params.angleY} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleY', v)} />
+              <SliderRow label={t.paramAngleZ} value={params.angleZ} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleZ', v)} />
             </div>
 
             <div className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
-              <div className="text-[11px] font-bold text-[var(--mx-text-muted)]">眼睛与视线</div>
-              <SliderRow label="左眼开合" value={params.eyeLOpen} min={0} max={1.25} onChange={(v) => onParamChange('eyeLOpen', v)} />
-              <SliderRow label="右眼开合" value={params.eyeROpen} min={0} max={1.25} onChange={(v) => onParamChange('eyeROpen', v)} />
-              <SliderRow label="视线水平 X" value={params.eyeBallX} min={-1} max={1} onChange={(v) => onParamChange('eyeBallX', v)} />
-              <SliderRow label="视线垂直 Y" value={params.eyeBallY} min={-1} max={1} onChange={(v) => onParamChange('eyeBallY', v)} />
-              <SliderRow label="眉位高低" value={params.browY} min={-1} max={1} onChange={(v) => onParamChange('browY', v)} />
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">{t.paramGroupEyes}</div>
+              <SliderRow label={t.paramEyeLOpen} value={params.eyeLOpen} min={0} max={1.25} onChange={(v) => onParamChange('eyeLOpen', v)} />
+              <SliderRow label={t.paramEyeROpen} value={params.eyeROpen} min={0} max={1.25} onChange={(v) => onParamChange('eyeROpen', v)} />
+              <SliderRow label={t.paramEyeLSmile} value={params.eyeLSmile} min={0} max={1} onChange={(v) => onParamChange('eyeLSmile', v)} />
+              <SliderRow label={t.paramEyeRSmile} value={params.eyeRSmile} min={0} max={1} onChange={(v) => onParamChange('eyeRSmile', v)} />
+              <SliderRow label={t.paramEyeBallX} value={params.eyeBallX} min={-1} max={1} onChange={(v) => onParamChange('eyeBallX', v)} />
+              <SliderRow label={t.paramEyeBallY} value={params.eyeBallY} min={-1} max={1} onChange={(v) => onParamChange('eyeBallY', v)} />
+              <SliderRow label={t.paramEyeStarry} value={params.eyeStarry} min={0} max={1} onChange={(v) => onParamChange('eyeStarry', v)} />
+              <SliderRow label={t.paramBrowY} value={params.browY} min={-1} max={1} onChange={(v) => onParamChange('browY', v)} />
             </div>
 
             <div className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
-              <div className="text-[11px] font-bold text-[var(--mx-text-muted)]">VBridger 口型与腮红</div>
-              <SliderRow label="张口幅度 OpenY" value={params.mouthOpenY} min={0} max={1} onChange={(v) => onParamChange('mouthOpenY', v)} />
-              <SliderRow label="嘴角弧度 Form" value={params.mouthForm} min={-1} max={1} onChange={(v) => onParamChange('mouthForm', v)} />
-              <SliderRow label="圆唇 Funnel (O)" value={params.mouthFunnel} min={0} max={1} onChange={(v) => onParamChange('mouthFunnel', v)} />
-              <SliderRow label="嘟嘴 Pucker (U)" value={params.mouthPucker} min={0} max={1} onChange={(v) => onParamChange('mouthPucker', v)} />
-              <SliderRow label="鼓腮 CheekPuff" value={params.cheekPuff} min={0} max={1} onChange={(v) => onParamChange('cheekPuff', v)} />
-              <SliderRow label="脸颊红晕 Blush" value={params.cheekBlush} min={0} max={1} onChange={(v) => onParamChange('cheekBlush', v)} />
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">{t.paramGroupMouth}</div>
+              <SliderRow label={t.paramMouthOpenY} value={params.mouthOpenY} min={0} max={1} onChange={(v) => onParamChange('mouthOpenY', v)} />
+              <SliderRow label={t.paramMouthForm} value={params.mouthForm} min={-1} max={1} onChange={(v) => onParamChange('mouthForm', v)} />
+              <SliderRow label={t.paramMouthFunnel} value={params.mouthFunnel} min={0} max={1} onChange={(v) => onParamChange('mouthFunnel', v)} />
+              <SliderRow label={t.paramMouthPucker} value={params.mouthPucker} min={0} max={1} onChange={(v) => onParamChange('mouthPucker', v)} />
+              <SliderRow label={t.paramCheekPuff} value={params.cheekPuff} min={0} max={1} onChange={(v) => onParamChange('cheekPuff', v)} />
+              <SliderRow label={t.paramCheekBlush} value={params.cheekBlush} min={0} max={1} onChange={(v) => onParamChange('cheekBlush', v)} />
             </div>
 
             <div className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
-              <div className="text-[11px] font-bold text-[var(--mx-text-muted)]">身体与手臂</div>
-              <SliderRow label="身体左右转" value={params.bodyAngleX} min={-15} max={15} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleX', v)} />
-              <SliderRow label="身体倾斜 Z" value={params.bodyAngleZ} min={-12} max={12} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleZ', v)} />
-              <SliderRow label="左臂微摆" value={params.armL} min={-1} max={1} onChange={(v) => onParamChange('armL', v)} />
-              <SliderRow label="右臂微摆" value={params.armR} min={-1} max={1} onChange={(v) => onParamChange('armR', v)} />
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">{t.paramGroupBody}</div>
+              <SliderRow label={t.paramBodyAngleX} value={params.bodyAngleX} min={-15} max={15} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleX', v)} />
+              <SliderRow label={t.paramBodyAngleY} value={params.bodyAngleY} min={-10} max={10} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleY', v)} />
+              <SliderRow label={t.paramBodyAngleZ} value={params.bodyAngleZ} min={-12} max={12} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleZ', v)} />
+              <SliderRow label={t.paramArmL} value={params.armL} min={-1} max={1} onChange={(v) => onParamChange('armL', v)} />
+              <SliderRow label={t.paramArmR} value={params.armR} min={-1} max={1} onChange={(v) => onParamChange('armR', v)} />
             </div>
           </div>
         )}
@@ -348,21 +493,33 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         {activeTab === 'wardrobe' && (
           <div className="space-y-4">
             {!model.wardrobe ? (
-              <div className="rounded-xl border border-dashed border-[var(--mx-border)] p-4 text-center space-y-2">
-                <Sparkles className="w-5 h-5 mx-auto text-[var(--mx-champagne)]" />
-                <div className="text-xs font-bold">当前模型未启用多槽位换装</div>
+              <div className="rounded-2xl border border-dashed border-[var(--mx-border-strong)] bg-[var(--mx-bg-soft)]/50 p-5 text-center space-y-3">
+                <Sparkles className="w-6 h-6 mx-auto text-[var(--mx-champagne)]" />
+                <div className="text-xs font-bold">{t.wardrobeEmptyTitle}</div>
                 <p className="text-[11px] text-[var(--mx-text-muted)] leading-relaxed">
-                  切换左上角示范模型为 <strong>Serena Lite · 塞蕾娜</strong> 即可体验 9 槽位自由混搭、异色美瞳 HSL 染色与 4 种可动手臂姿态！
+                  {t.wardrobeEmptyDesc}
                 </p>
+                <button
+                  type="button"
+                  onClick={onSwitchToSerena}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl mx-btn-pearl px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  <Shirt className="w-3.5 h-3.5" />
+                  <span>{t.wardrobeSwitchSerenaBtn}</span>
+                </button>
               </div>
             ) : (
               <>
                 {model.wardrobe.armPoses && (
                   <section className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[11px] font-bold text-[var(--mx-text-muted)]">{t.armPose}</h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
+                        {t.armPose}
+                      </h3>
                       {armPoseBlockedByCoat && (
-                        <span className="text-[10px] text-amber-500 font-medium">外套防穿模锁臂中</span>
+                        <span className="text-[10px] text-amber-400 font-medium">
+                          {t.armPoseLockedByCoat}
+                        </span>
                       )}
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -380,7 +537,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                                 : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-border-strong)]'
                             }`}
                           >
-                            {ARM_POSE_LABELS[pose]}
+                            {t.armPoses[pose]}
                           </button>
                         );
                       })}
@@ -394,11 +551,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   return (
                     <section key={slot} className="space-y-1.5 pt-2 border-t border-[var(--mx-border)]">
                       <div className="text-[11px] font-bold text-[var(--mx-text-muted)]">
-                        {SLOT_LABELS[slot]}
+                        {t.wardrobeSlots[slot]}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {items.map((item) => {
                           const active = currentId === item.id;
+                          const label = isZh ? item.name : (item.nameEn || item.name);
                           return (
                             <button
                               key={item.id}
@@ -416,7 +574,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                                   style={{ backgroundColor: item.swatch }}
                                 />
                               )}
-                              <span>{item.name}</span>
+                              <span>{label}</span>
                             </button>
                           );
                         })}
@@ -429,46 +587,45 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
         )}
 
-        {/* TAB 4: PHYSICS3 & ANIME PASSES */}
+        {/* TAB 4: STAGE LIGHTING, BACKDROPS & PHYSICS3 */}
         {activeTab === 'physics' && (
-          <div className="space-y-3.5">
-            <div className="space-y-2">
-              {[
-                { key: 'physicsEnabled', label: '启用 Physics3 级联物理' },
-                { key: 'autoBlink', label: '自然双连眨眼 (Auto Blink)' },
-                { key: 'autoBreath', label: '胸腔律动呼吸 (Auto Breath)' },
-                { key: 'animePassesEnabled', label: t.animePasses },
-              ].map((item) => (
-                <label
-                  key={item.key}
-                  className="flex items-center justify-between rounded-xl border border-[var(--mx-border)] px-3 py-2 text-xs cursor-pointer"
-                >
-                  <span>{item.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean((settings as any)[item.key])}
-                    onChange={(e) => onSettingsChange({ [item.key]: e.target.checked })}
-                    className="mx-range w-4 h-4"
-                  />
-                </label>
-              ))}
-            </div>
-
-            <div className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
-              <SliderRow label="全局物理强度" value={params.physicsStrength} min={0} max={2} onChange={(v) => onParamChange('physicsStrength', v)} />
-              <SliderRow label="头发 / 双马尾惯性" value={params.hairPhysics} min={0} max={1.5} onChange={(v) => onParamChange('hairPhysics', v)} />
-              <SliderRow label="眼部果冻高光晃动" value={params.eyeJellyIntensity} min={0} max={2} onChange={(v) => onParamChange('eyeJellyIntensity', v)} />
-              <SliderRow label="胸部 / 衣摆弹性" value={params.bustPhysics} min={0} max={1} onChange={(v) => onParamChange('bustPhysics', v)} />
-              <SliderRow label="环境微风 Wind" value={params.wind} min={0} max={2} onChange={(v) => onParamChange('wind', v)} />
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: RIG CALIBRATION, STAGE BACKDROP & WEBCAM TRACKING */}
-        {activeTab === 'rig' && (
           <div className="space-y-4">
+            {/* Studio Lighting */}
             <section className="space-y-2">
-              <div className="text-[11px] font-bold text-[var(--mx-text-muted)]">舞台背景与 OBS 绿幕</div>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
+                <Sun className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
+                <span>{t.lightingLabel}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {LIGHTING_OPTIONS.map((opt) => {
+                  const active = activeLighting === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onSettingsChange({ lighting: opt.id })}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-2.5 py-2 text-[11px] font-semibold transition cursor-pointer ${
+                        active
+                          ? 'mx-chip-active'
+                          : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-border-strong)]'
+                      }`}
+                    >
+                      <span
+                        className="w-3.5 h-3.5 rounded-full shrink-0 border border-white/25"
+                        style={{ background: opt.swatch }}
+                      />
+                      <span className="truncate">{t.lightingPresets[opt.id]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Stage Backdrops */}
+            <section className="space-y-2 pt-2 border-t border-[var(--mx-border)]">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
+                {t.stageBackdropTitle}
+              </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {backdrops.map((bg) => (
                   <button
@@ -487,8 +644,47 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               </div>
             </section>
 
+            {/* Physics & Life Toggles */}
             <section className="space-y-2 pt-2 border-t border-[var(--mx-border)]">
-              <div className="text-[11px] font-bold text-[var(--mx-text-muted)]">可视化绑骨与网格调试</div>
+              {[
+                { key: 'physicsEnabled', label: t.physicsEnable },
+                { key: 'autoBlink', label: t.autoBlink },
+                { key: 'autoBreath', label: t.autoBreath },
+                { key: 'animePassesEnabled', label: t.animePasses },
+                { key: 'showDirectorFrame', label: t.directorFrameToggle },
+              ].map((item) => (
+                <label
+                  key={item.key}
+                  className="flex items-center justify-between rounded-xl border border-[var(--mx-border)] bg-[var(--mx-surface-raised)]/60 px-3 py-2 text-xs cursor-pointer"
+                >
+                  <span>{item.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean((settings as any)[item.key])}
+                    onChange={(e) => onSettingsChange({ [item.key]: e.target.checked })}
+                    className="mx-check w-4 h-4"
+                  />
+                </label>
+              ))}
+            </section>
+
+            <section className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
+              <SliderRow label={t.physicsStrength} value={params.physicsStrength} min={0} max={2} onChange={(v) => onParamChange('physicsStrength', v)} />
+              <SliderRow label={t.hairPhysics} value={params.hairPhysics} min={0} max={1.5} onChange={(v) => onParamChange('hairPhysics', v)} />
+              <SliderRow label={t.eyeJellyIntensity} value={params.eyeJellyIntensity} min={0} max={2} onChange={(v) => onParamChange('eyeJellyIntensity', v)} />
+              <SliderRow label={t.bustPhysics} value={params.bustPhysics} min={0} max={1} onChange={(v) => onParamChange('bustPhysics', v)} />
+              <SliderRow label={t.ambientWind} value={params.wind} min={0} max={2} onChange={(v) => onParamChange('wind', v)} />
+            </section>
+          </div>
+        )}
+
+        {/* TAB 5: RIG CALIBRATION & OFFLINE ARKIT 52 TRACKING */}
+        {activeTab === 'rig' && (
+          <div className="space-y-4">
+            <section className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
+                {t.rigDebugTitle}
+              </div>
               <button
                 type="button"
                 onClick={() => onSettingsChange({ editLandmarks: !settings.editLandmarks })}
@@ -519,36 +715,36 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <section className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--mx-text-muted)]">
-                  <Camera className="w-3.5 h-3.5 text-cyan-500" />
-                  离线 ARKit 52 面捕控制台
+                  <Camera className="w-3.5 h-3.5 text-[var(--mx-cyan)]" />
+                  {t.webcamConsoleTitle}
                 </div>
                 {telemetry?.active && (
-                  <span className="text-[10px] font-mono-num text-emerald-500">
-                    {telemetry.faceDetected ? `${telemetry.fps} FPS` : '寻找人脸...'}
+                  <span className="text-[10px] font-mono-num text-emerald-400">
+                    {telemetry.faceDetected ? `${telemetry.fps} FPS` : t.webcamSearching}
                   </span>
                 )}
               </div>
 
               {webcamError && (
-                <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2 text-[11px] text-rose-500">
+                <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2 text-[11px] text-rose-400">
                   {webcamError}
                 </div>
               )}
 
-              <label className="flex items-center justify-between rounded-lg border border-[var(--mx-border)] px-2.5 py-1.5 text-xs cursor-pointer">
+              <label className="flex items-center justify-between rounded-xl border border-[var(--mx-border)] bg-[var(--mx-surface-raised)]/60 px-3 py-2 text-xs cursor-pointer">
                 <span className="inline-flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5 text-cyan-500" />
+                  <Shield className="w-3.5 h-3.5 text-[var(--mx-cyan)]" />
                   {t.privacyMode}
                 </span>
                 <input
                   type="checkbox"
                   checked={trackingConfig.privacyMode}
                   onChange={(e) => onTrackingConfigChange({ privacyMode: e.target.checked })}
-                  className="mx-range"
+                  className="mx-check"
                 />
               </label>
 
-              <label className="flex items-center justify-between rounded-lg border border-[var(--mx-border)] px-2.5 py-1.5 text-xs cursor-pointer">
+              <label className="flex items-center justify-between rounded-xl border border-[var(--mx-border)] bg-[var(--mx-surface-raised)]/60 px-3 py-2 text-xs cursor-pointer">
                 <span className="inline-flex items-center gap-1.5">
                   <Mic className="w-3.5 h-3.5 text-pink-400" />
                   {t.micLipSync}
@@ -557,12 +753,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   type="checkbox"
                   checked={trackingConfig.audioLipSync}
                   onChange={(e) => onTrackingConfigChange({ audioLipSync: e.target.checked })}
-                  className="mx-range"
+                  className="mx-check"
                 />
               </label>
 
               <SliderRow
-                label="One-Euro 平滑度"
+                label={t.oneEuroSmoothing}
                 value={trackingConfig.smoothing}
                 min={0.1}
                 max={0.95}
@@ -572,7 +768,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <button
                 type="button"
                 onClick={onCalibrateNeutral}
-                className="w-full rounded-xl mx-btn-ghost py-1.5 text-xs font-medium cursor-pointer"
+                className="w-full rounded-xl mx-btn-ghost py-2 text-xs font-medium cursor-pointer"
               >
                 {t.calibrateNeutral}
               </button>

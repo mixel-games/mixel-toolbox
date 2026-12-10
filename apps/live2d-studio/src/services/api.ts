@@ -22,6 +22,8 @@ export { MIXEL_CREDITS_ESTIMATES, type CreatorProviderMode };
 export interface MixelToolboxHostBridge {
   /** 'embedded' hides standalone marketing chrome and inherits Mixel site header/theme */
   mode?: 'standalone' | 'embedded';
+  /** Active host locale tag, e.g. 'en', 'zh-cn', 'ja' */
+  locale?: string;
   /** Base path of Mixel server-side OpenRouter credits gateway, e.g. '/api/toolbox/live2d' */
   creditsGatewayUrl?: string;
   /** Signed-in Mixel user display info */
@@ -68,6 +70,7 @@ export function initHostBridgeListener(): void {
     window.__MIXEL_TOOLBOX_HOST__ = {
       ...prev,
       mode: payload.mode ?? prev.mode ?? 'embedded',
+      locale: typeof payload.locale === 'string' ? payload.locale : prev.locale,
       creditsGatewayUrl: payload.creditsGatewayUrl ?? prev.creditsGatewayUrl ?? '/backend/api/toolbox/live2d',
       user: payload.user !== undefined ? payload.user : prev.user,
       onOpenTopUp: () => {
@@ -133,13 +136,13 @@ export interface StoredApiProfiles {
 }
 
 export const OPENROUTER_IMAGE_MODELS = [
-  { id: 'google/gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image（推荐 · 快速稳定）' },
-  { id: 'google/gemini-3-pro-image-preview', label: 'Gemini 3 Pro Image（高清精雕）' },
+  { id: 'google/gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image (Recommended · Fast)' },
+  { id: 'google/gemini-3-pro-image-preview', label: 'Gemini 3 Pro Image (High Detail)' },
   { id: 'google/gemini-2.5-flash-image-preview', label: 'Gemini 2.5 Flash Image Preview' },
 ];
 
 export const OPENROUTER_VISION_MODELS = [
-  { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash（推荐 · 精准锚点）' },
+  { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (Recommended · Accurate)' },
   { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
 ];
 
@@ -157,44 +160,44 @@ export const PROVIDER_CATALOG: Record<
   }
 > = {
   'mixel-credits': {
-    label: 'Mixel AI 积分通道',
-    shortLabel: 'Mixel 积分',
-    badge: '站内直连 · 免 Key',
+    label: 'Mixel AI Credits Channel',
+    shortLabel: 'Mixel Credits',
+    badge: 'Keyless',
     baseUrl: '/api/toolbox/live2d',
     keyUrl: 'https://mixel.games/tools',
-    keyUrlLabel: '前往 mixel.games/tools 开通',
+    keyUrlLabel: 'Open mixel.games/tools',
     keyPlaceholder: '',
-    desc: '登录 Mixel 账号后直接使用平台 AI 创作积分，由服务端 OpenRouter 网关安全代理生成与拆层，浏览器零密钥、失败自动退回积分。',
+    desc: 'Use your Mixel AI Credits through our server-side OpenRouter gateway — zero browser keys, automatic refund on failure.',
   },
   openrouter: {
-    label: 'OpenRouter（自带 Key）',
+    label: 'OpenRouter (BYOK)',
     shortLabel: 'OpenRouter',
-    badge: '开源推荐',
+    badge: 'Recommended',
     baseUrl: DEFAULT_OPENROUTER_BASE_URL,
     keyUrl: 'https://openrouter.ai/keys',
-    keyUrlLabel: '获取 OpenRouter Key',
+    keyUrlLabel: 'Get OpenRouter Key',
     keyPlaceholder: 'sk-or-v1-...',
-    desc: '一个 OpenRouter API Key 即可直接调用 Gemini 图像生成与视觉锚点识别模型，开源自托管零中间商抽成。',
+    desc: 'One OpenRouter API key powers both Gemini image decomposition and vision landmark detection with zero middleman markup.',
   },
   google: {
-    label: 'Google AI Studio（直连 Gemini）',
+    label: 'Google AI Studio (Direct Gemini)',
     shortLabel: 'Google AI',
-    badge: '官方直连',
+    badge: 'Direct',
     baseUrl: DEFAULT_GOOGLE_BASE_URL,
     keyUrl: 'https://aistudio.google.com/apikey',
-    keyUrlLabel: '获取 Google AI Studio Key',
+    keyUrlLabel: 'Get Google AI Key',
     keyPlaceholder: 'AIzaSy...',
-    desc: '直连 Google Gemini 官方接口，适合已有 Google AI Studio 额度的创作者。',
+    desc: 'Connect directly to Google Gemini endpoints using your own Google AI Studio quota.',
   },
   custom: {
-    label: '自定义 HTTPS 兼容端点',
-    shortLabel: '自定义端点',
-    badge: 'OpenAI 协议',
+    label: 'Custom HTTPS Endpoint',
+    shortLabel: 'Custom API',
+    badge: 'OpenAI API',
     baseUrl: 'https://openrouter.ai/api/v1',
     keyUrl: '',
     keyUrlLabel: '',
     keyPlaceholder: 'sk-...',
-    desc: '接入任意支持 OpenAI 兼容多模态协议的 HTTPS 网关（内置 C-08 SSRF 拦截与凭据隔离）。',
+    desc: 'Connect any OpenAI-compatible multimodal HTTPS relay with built-in C-08 SSRF protection.',
   },
 };
 
@@ -409,7 +412,7 @@ export async function checkApiHealth(): Promise<HealthResponse> {
     headers: await buildHeaders(cfg),
     credentials: cfg.provider === 'mixel-credits' ? 'include' : 'same-origin',
   });
-  if (!res.ok) throw new Error('API 服务不可用');
+  if (!res.ok) throw new Error('API service unavailable');
   return res.json();
 }
 
@@ -429,7 +432,7 @@ export async function testConnectionApi(cfg: ApiConnectionConfig): Promise<{
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.ok) {
-    throw new Error(data?.error?.message || data?.error || '连接测试失败');
+    throw new Error(data?.error?.message || data?.error || 'Connection test failed');
   }
   return data;
 }
@@ -448,7 +451,7 @@ export async function generateCharacterApi(params: {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error?.message || data?.error || '生成角色立绘失败');
+    throw new Error(data?.error?.message || data?.error || 'Portrait generation failed');
   }
   syncHostedBalanceFromPayload(data);
   return data;
@@ -457,12 +460,12 @@ export async function generateCharacterApi(params: {
 async function ensureImageDataUrl(url: string): Promise<string> {
   if (!url || url.startsWith('data:')) return url;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`无法读取源图片 (${res.status})`);
+  if (!res.ok) throw new Error(`Unable to read source image (${res.status})`);
   const blob = await res.blob();
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('无法编码源图片'));
+    reader.onerror = () => reject(new Error('Unable to encode source image'));
     reader.readAsDataURL(blob);
   });
 }
@@ -481,7 +484,7 @@ export async function removeBackgroundApi(
     signal,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || data?.error || '背景隔离失败');
+  if (!res.ok) throw new Error(data?.error?.message || data?.error || 'Background removal failed');
   syncHostedBalanceFromPayload(data);
   return data;
 }
@@ -505,7 +508,7 @@ export async function detectLandmarksApi(
     signal,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || data?.error || '锚点识别失败');
+  if (!res.ok) throw new Error(data?.error?.message || data?.error || 'Landmark detection failed');
   syncHostedBalanceFromPayload(data);
   return data;
 }
@@ -545,7 +548,7 @@ export async function decomposeCharacterStreamApi(
   });
 
   if (!res.ok) {
-    let errMsg = '拆层请求失败';
+    let errMsg = 'Decomposition request failed';
     try {
       const json = await res.json();
       if (json?.error?.message) errMsg = json.error.message;
@@ -557,7 +560,7 @@ export async function decomposeCharacterStreamApi(
   }
 
   const reader = res.body?.getReader();
-  if (!reader) throw new Error('无法读取服务端流式响应');
+  if (!reader) throw new Error('Unable to read streaming response');
 
   const decoder = new TextDecoder();
   let buffer = '';
@@ -585,7 +588,7 @@ export async function decomposeCharacterStreamApi(
       onEvent(ev);
 
       if (ev.stage === 'error' || ev.error) {
-        throw new Error(ev.error || 'AI 拆层管线出错');
+        throw new Error(ev.error || 'AI decomposition pipeline error');
       }
       if (ev.stage === 'complete' && ev.parts && ev.landmarks) {
         syncHostedBalanceFromPayload(ev);
@@ -600,7 +603,7 @@ export async function decomposeCharacterStreamApi(
   }
 
   if (!finalResult) {
-    throw new Error('拆层流提前结束，未收到完整部件结果。');
+    throw new Error('Decomposition stream ended before returning complete parts.');
   }
   return finalResult;
 }
@@ -626,7 +629,7 @@ export async function regeneratePartApi(
     signal,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || data?.error || '单部件重绘失败');
+  if (!res.ok) throw new Error(data?.error?.message || data?.error || 'Part redraw failed');
   syncHostedBalanceFromPayload(data);
   return data;
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -14,6 +14,7 @@ import {
   Loader2,
   Maximize2,
   RefreshCw,
+  Search,
   Sparkles,
   Upload,
   X,
@@ -22,8 +23,10 @@ import {
 } from 'lucide-react';
 import { PART_ROLE_META, type AvatarModel, type HistoryRecordMeta, type RigPart } from '@mixel/live2d-engine';
 import { BUILTIN_PRESET_MODELS } from '../data/builtinModels';
+import type { StudioStrings } from '../i18n/translations';
 
 interface LeftLayerDockProps {
+  t: StudioStrings;
   model: AvatarModel;
   historyRecords: HistoryRecordMeta[];
   loadingRecordId: string | null;
@@ -39,9 +42,11 @@ interface LeftLayerDockProps {
   onSelectPreset: (presetId: string) => void;
   onOpenHistory: () => void;
   onQuickImport: () => void;
+  onCloseDeck?: () => void;
 }
 
 export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
+  t,
   model,
   historyRecords,
   loadingRecordId,
@@ -57,15 +62,24 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
   onSelectPreset,
   onOpenHistory,
   onQuickImport,
+  onCloseDeck,
 }) => {
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
+  const [layerQuery, setLayerQuery] = useState('');
   const [lightboxPart, setLightboxPart] = useState<RigPart | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(100);
 
-  const sortedPartsDesc = [...model.parts].sort((a, b) => b.zIndex - a.zIndex);
+  const sortedPartsDesc = useMemo(() => {
+    const q = layerQuery.trim().toLowerCase();
+    return [...model.parts]
+      .sort((a, b) => b.zIndex - a.zIndex)
+      .filter((p) => !q || p.name.toLowerCase().includes(q) || p.role.toLowerCase().includes(q));
+  }, [model.parts, layerQuery]);
+
   const visibleCount = model.parts.filter((p) => p.visible).length;
   const totalAvailableModels = historyRecords.length + BUILTIN_PRESET_MODELS.length;
+  const activeModelTitle = t.builtinModels[model.id]?.name || model.name;
 
   const handleDownloadPart = (part: RigPart) => {
     const a = document.createElement('a');
@@ -92,7 +106,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
         className={`${
           isMobileDrawer
             ? 'w-full h-full'
-            : 'w-[272px] shrink-0 h-full border-r border-[var(--mx-border)]'
+            : 'w-[274px] shrink-0 h-full border-r border-[var(--mx-border)]'
         } bg-[var(--mx-surface)] flex flex-col z-20 text-[var(--mx-text)]`}
       >
         {/* Active Model Header & 1-Click Switcher */}
@@ -102,44 +116,58 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
               <img
                 key={model.sourceImageUrl}
                 src={model.sourceImageUrl}
-                alt={model.name}
+                alt={activeModelTitle}
                 className="w-full h-full object-contain"
               />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-[12.5px] font-bold truncate" title={model.name}>
-                {model.name}
+              <div className="text-[12.5px] font-bold truncate" title={activeModelTitle}>
+                {activeModelTitle}
               </div>
               <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-[var(--mx-text-muted)]">
-                <span className="font-mono-num">{model.parts.length} 层</span>
+                <span className="font-mono-num">
+                  {model.parts.length} {t.layersUnit}
+                </span>
                 <span>·</span>
                 <span className="text-[var(--mx-champagne)] font-semibold uppercase">
                   {model.tier || 'STD'}
                 </span>
               </div>
             </div>
+            {onCloseDeck && !isMobileDrawer && (
+              <button
+                type="button"
+                aria-label={t.closeLabel}
+                onClick={onCloseDeck}
+                className="p-1 rounded-lg text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           <div className="mt-2.5 grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={onOpenCreator}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl mx-btn-pearl px-2.5 py-1.5 text-[11.5px] font-semibold cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl mx-btn-pearl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5 shrink-0" />
-              新建 / 拆层
+              <span className="truncate">{t.newSplitBtn}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowQuickSwitcher((v) => !v)}
-              className={`inline-flex items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11.5px] font-medium transition cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition cursor-pointer ${
                 showQuickSwitcher
                   ? 'mx-chip-active'
                   : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-border-strong)]'
               }`}
             >
               <ArrowLeftRight className="w-3 h-3 shrink-0" />
-              <span>切换 ({totalAvailableModels})</span>
+              <span>
+                {t.switchModelBtn} ({totalAvailableModels})
+              </span>
             </button>
           </div>
         </div>
@@ -150,6 +178,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
             <div className="max-h-[210px] overflow-y-auto studio-scroll space-y-1">
               {BUILTIN_PRESET_MODELS.map((preset) => {
                 const active = model.id === preset.id;
+                const displayName = t.builtinModels[preset.id]?.name || preset.name;
                 return (
                   <button
                     key={preset.id}
@@ -165,18 +194,18 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                     }`}
                   >
                     <div className="w-7 h-9 rounded checker-thumb border border-[var(--mx-border)] overflow-hidden shrink-0">
-                      <img src={preset.sourceImageUrl} alt={preset.name} className="w-full h-full object-contain" />
+                      <img src={preset.sourceImageUrl} alt={displayName} className="w-full h-full object-contain" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-[11px] font-semibold text-[var(--mx-text)] truncate">{preset.name}</div>
+                      <div className="text-[11px] font-semibold text-[var(--mx-text)] truncate">{displayName}</div>
                       <div className="flex items-center gap-1 text-[9.5px] text-[var(--mx-champagne)]">
                         <Sparkles className="w-2.5 h-2.5" />
-                        官方开源示范 · {preset.parts.length} 层
+                        {t.officialDemoBadge} · {preset.parts.length} {t.layersUnit}
                       </div>
                     </div>
                     {active && (
                       <span className="rounded-md mx-btn-pearl px-1.5 py-0.5 text-[9px] font-semibold">
-                        当前
+                        {t.activeBadge}
                       </span>
                     )}
                   </button>
@@ -215,7 +244,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                     <div className="flex-1 min-w-0">
                       <div className="text-[11px] font-semibold text-[var(--mx-text)] truncate">{rec.name}</div>
                       <div className="text-[9.5px] text-[var(--mx-text-muted)] font-mono-num">
-                        {rec.partCount} 部件
+                        {rec.partCount} {t.partsUnit}
                       </div>
                     </div>
                   </button>
@@ -233,7 +262,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg mx-btn-ghost py-1 text-[10.5px] font-medium cursor-pointer"
               >
                 <Upload className="w-3 h-3" />
-                导入归档
+                {t.importArchiveBtn}
               </button>
               <button
                 type="button"
@@ -244,21 +273,33 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg mx-btn-ghost py-1 text-[10.5px] font-medium cursor-pointer"
               >
                 <History className="w-3 h-3" />
-                模型资产库
+                {t.assetVaultBtn}
               </button>
             </div>
           </div>
         )}
 
-        {/* Layer Stack Subheader */}
-        <div className="px-3.5 py-2 border-b border-[var(--mx-border)] flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
-            <span className="text-[11px] font-semibold">部件图层栈 (悬停高亮网格)</span>
+        {/* Layer Stack Subheader & Search */}
+        <div className="px-3 py-2 border-b border-[var(--mx-border)] space-y-1.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Layers className="w-3.5 h-3.5 text-[var(--mx-champagne)] shrink-0" />
+              <span className="text-[11px] font-semibold truncate">{t.layersTitle}</span>
+            </div>
+            <span className="text-[10px] text-[var(--mx-text-muted)] font-mono-num shrink-0">
+              {visibleCount}/{model.parts.length}
+            </span>
           </div>
-          <span className="text-[10px] text-[var(--mx-text-muted)] font-mono-num">
-            {visibleCount}/{model.parts.length}
-          </span>
+          <div className="relative">
+            <Search className="w-3 h-3 text-[var(--mx-text-faint)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={layerQuery}
+              onChange={(e) => setLayerQuery(e.target.value)}
+              placeholder={t.layersSearchPlaceholder}
+              className="w-full rounded-lg bg-[var(--mx-bg-soft)] border border-[var(--mx-border)] pl-7 pr-2 py-1 text-[11px] text-[var(--mx-text)] placeholder:text-[var(--mx-text-faint)] focus:outline-none focus:border-[var(--mx-champagne)]"
+            />
+          </div>
         </div>
 
         {/* Layer Stack List */}
@@ -281,7 +322,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
               >
                 <button
                   type="button"
-                  title="点击放大检视单层透明资产 (50%-500%)"
+                  title={t.zoomInspectTitle}
                   onClick={() => {
                     setLightboxPart(part);
                     setLightboxZoom(150);
@@ -297,9 +338,12 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                       className="w-2 h-2 rounded-xs shrink-0"
                       style={{ backgroundColor: meta?.color || '#6366f1' }}
                     />
-                    <span className="text-[11.5px] font-medium truncate">{part.name}</span>
+                    <span className="text-[11px] font-medium truncate">{part.name}</span>
                     {part.alignmentWarning && (
-                      <span title={`对齐偏差：${part.alignmentWarning}`} className="text-amber-500 shrink-0">
+                      <span
+                        title={`${t.alignmentWarningPrefix}: ${part.alignmentWarning}`}
+                        className="text-amber-500 shrink-0"
+                      >
                         <AlertTriangle className="w-3 h-3" />
                       </span>
                     )}
@@ -308,7 +352,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                     <span>Z{part.zIndex}</span>
                     <span>·</span>
                     <span>D{part.depth >= 0 ? `+${part.depth.toFixed(1)}` : part.depth.toFixed(1)}</span>
-                    {part.clipBy && <span className="text-sky-500">· STENCIL</span>}
+                    {part.clipBy && <span className="text-[var(--mx-cyan)]">· STENCIL</span>}
                   </div>
                 </div>
 
@@ -316,7 +360,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                 <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 rounded-md bg-[var(--mx-surface)]/95 px-0.5 py-0.5">
                   <div className="hidden group-hover:flex items-center gap-0.5">
                     <button
-                      title="灯箱放大检视"
+                      title={t.zoomInspectTitle}
                       onClick={() => {
                         setLightboxPart(part);
                         setLightboxZoom(150);
@@ -326,14 +370,14 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                       <Maximize2 className="w-3 h-3" />
                     </button>
                     <button
-                      title="上移层级"
+                      title={t.moveLayerUp}
                       onClick={() => onMovePartZ(part.id, 'up')}
                       className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
                     >
                       <ChevronUp className="w-3 h-3" />
                     </button>
                     <button
-                      title="下移层级"
+                      title={t.moveLayerDown}
                       onClick={() => onMovePartZ(part.id, 'down')}
                       className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
                     >
@@ -341,7 +385,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                     </button>
                     {hasApiKey && (
                       <button
-                        title="AI 精准重绘此部件"
+                        title={t.aiRegeneratePart}
                         onClick={() => handleRegen(part)}
                         disabled={Boolean(regeneratingId)}
                         className="p-1 rounded hover:bg-[var(--mx-surface-muted)] text-[var(--mx-champagne)] cursor-pointer disabled:opacity-40"
@@ -350,7 +394,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                       </button>
                     )}
                     <button
-                      title="下载单层 PNG"
+                      title={t.downloadLayerPng}
                       onClick={() => handleDownloadPart(part)}
                       className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
                     >
@@ -358,7 +402,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                     </button>
                   </div>
                   <button
-                    title={part.visible ? '隐藏' : '显示'}
+                    title={part.visible ? t.hideLayer : t.showLayer}
                     onClick={() => onTogglePartVisible(part.id)}
                     className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
                   >
@@ -371,7 +415,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
         </div>
       </aside>
 
-      {/* Single-Layer 50%-500% Checkerboard Lightbox Inspector (LangCore parity) */}
+      {/* Single-Layer 50%-500% Checkerboard Lightbox Inspector */}
       {lightboxPart && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
@@ -410,6 +454,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
                   PNG
                 </button>
                 <button
+                  aria-label={t.closeLabel}
                   onClick={() => setLightboxPart(null)}
                   className="p-1.5 rounded-lg hover:bg-[var(--mx-surface-muted)] cursor-pointer"
                 >

@@ -10,9 +10,11 @@ import {
   stepIdleDirector,
   stepPhysicsSolver,
   triggerBounceImpulse,
+  triggerHeadPatImpulse,
   triggerManualBlink,
   type AvatarLandmarks,
   type AvatarModel,
+  type CameraPresetId,
   type CameraTransform,
   type FaceTrackingConfig,
   type MocapFrame,
@@ -27,6 +29,7 @@ import {
   drawPrivacyPointCloud,
   WebcamFaceTracker,
 } from '@mixel/live2d-tracker';
+import type { StudioStrings } from '../i18n/translations';
 import {
   StageVideoRecorder,
   type RecordingResult,
@@ -39,9 +42,11 @@ export interface StageViewportHandle {
   getCanvas: () => HTMLCanvasElement | null;
   calibrateWebcamNeutral: () => void;
   triggerBlink: (doubleBlink?: boolean) => void;
+  applyCameraPreset: (preset: CameraPresetId) => void;
 }
 
 interface StageViewportProps {
+  t: StudioStrings;
   model: AvatarModel;
   activeParts: RigPart[];
   manualParams: RigParams;
@@ -56,9 +61,11 @@ interface StageViewportProps {
   resetCameraTrigger: number;
   cleanMode?: boolean;
   onFpsUpdate: (fps: number) => void;
-  onIdleLabelChange?: (label: string | null) => void;
+  onIdleActChange?: (actId: string | null) => void;
   onTelemetryUpdate?: (telemetry: TrackingTelemetry) => void;
   onWebcamError?: (err: string | null) => void;
+  onMicError?: (err: string | null) => void;
+  onHeadPat?: () => void;
   onLandmarksChange: (next: AvatarLandmarks) => void;
   onMotionComplete: () => void;
 }
@@ -85,20 +92,50 @@ type LandmarkPinKey =
   | 'hairRootR'
   | 'bustCenter';
 
-const LANDMARK_PINS: Array<{ key: LandmarkPinKey; label: string; color: string }> = [
-  { key: 'headPivot', label: '颈部枢纽', color: '#e85d2a' },
-  { key: 'headCenter', label: '头部中心', color: '#4355f2' },
-  { key: 'leftEye', label: '左眼', color: '#0d9488' },
-  { key: 'rightEye', label: '右眼', color: '#0d9488' },
-  { key: 'mouth', label: '嘴部', color: '#d97706' },
-  { key: 'hairRootL', label: '左发根', color: '#6366f1' },
-  { key: 'hairRootR', label: '右发根', color: '#6366f1' },
-  { key: 'bustCenter', label: '胸部物理点', color: '#be123c' },
+const LANDMARK_PIN_COLORS: Record<LandmarkPinKey, string> = {
+  headPivot: '#e85d2a',
+  headCenter: '#4355f2',
+  leftEye: '#0d9488',
+  rightEye: '#0d9488',
+  mouth: '#d97706',
+  hairRootL: '#6366f1',
+  hairRootR: '#6366f1',
+  bustCenter: '#be123c',
+};
+
+const LANDMARK_PIN_KEYS: LandmarkPinKey[] = [
+  'headPivot',
+  'headCenter',
+  'leftEye',
+  'rightEye',
+  'mouth',
+  'hairRootL',
+  'hairRootR',
+  'bustCenter',
 ];
+
+function computeCameraForPreset(preset: CameraPresetId, model: AvatarModel): CameraTransform {
+  const headY = model.landmarks.headCenter.y;
+  if (preset === 'full') {
+    return { panX: 0, panY: 0.01, zoom: 1.0 };
+  }
+  if (preset === 'bust') {
+    const zoom = headY < 0.2 ? 1.85 : 1.44;
+    const focusY = Math.min(0.42, headY + 0.13);
+    const panY = (0.5 - focusY) * 0.88 * zoom;
+    return { panX: 0, panY: Math.max(-0.4, Math.min(0.62, panY)), zoom };
+  }
+  // closeup — frame directly on character's eyes & face
+  const zoom = headY < 0.2 ? 2.55 : 2.12;
+  const focusY = headY + 0.025;
+  const panY = (0.5 - focusY) * 0.9 * zoom;
+  return { panX: 0, panY: Math.max(-0.45, Math.min(0.95, panY)), zoom };
+}
 
 export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>(
   function StageViewport(
     {
+      t,
       model,
       activeParts,
       manualParams,
@@ -113,9 +150,11 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       resetCameraTrigger,
       cleanMode = false,
       onFpsUpdate,
-      onIdleLabelChange,
+      onIdleActChange,
       onTelemetryUpdate,
       onWebcamError,
+      onMicError,
+      onHeadPat,
       onLandmarksChange,
       onMotionComplete,
     },
@@ -132,9 +171,14 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     const [webglError, setWebglError] = useState<string | null>(null);
     const [camera, setCamera] = useState<CameraTransform>({ panX: 0, panY: 0.01, zoom: 1.0 });
     const [parallax, setParallax] = useState({ x: 0, y: 0 });
+    const [patRipple, setPatRipple] = useState<{ x: number; y: number; key: number } | null>(null);
+
     const cameraRef = useRef<CameraTransform>(camera);
     cameraRef.current = camera;
+    const cameraAnimTargetRef = useRef<CameraTransform | null>(null);
 
+    const tRef = useRef(t);
+    tRef.current = t;
     const modelRef = useRef(model);
     modelRef.current = model;
     const activePartsRef = useRef(activeParts);
@@ -151,6 +195,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     trackingCfgRef.current = trackingConfig;
     const activeMotionRef = useRef(activeMotion);
     activeMotionRef.current = activeMotion;
+    const motionBounceFiredRef = useRef<number>(0);
     const isRecordingRef = useRef(isRecording);
     isRecordingRef.current = isRecording;
     const blinkSlowMoRef = useRef(blinkSlowMo);
@@ -163,6 +208,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     const blinkDirectorRef = useRef(createBlinkDirector(performance.now()));
     const baseEyeSmoothRef = useRef({ eyeLOpen: 1, eyeROpen: 1 });
     const eyeOverrideRef = useRef<{ eyeL: number; eyeR: number; smile?: number } | null>(null);
+    const headPatUntilRef = useRef<{ startedAt: number; durationMs: number; dir: 1 | -1 } | null>(null);
     const smoothParamsRef = useRef<RigParams>({ ...manualParams });
     const externalMocapRef = useRef<{ frame: MocapFrame; receivedAt: number } | null>(null);
     const recorderRef = useRef<StageVideoRecorder | null>(null);
@@ -176,7 +222,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         startRecording() {
           const canvas = canvasRef.current;
           const renderer = rendererRef.current;
-          if (!canvas || !renderer) throw new Error('WebGL2 舞台尚未就绪');
+          if (!canvas || !renderer) throw new Error(tRef.current.webglInitFailed);
           if (recorderRef.current) return recorderRef.current.getInfo();
           renderer.render(
             modelRef.current,
@@ -214,6 +260,9 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         triggerBlink(doubleBlink = false) {
           triggerManualBlink(blinkDirectorRef.current, doubleBlink);
         },
+        applyCameraPreset(preset: CameraPresetId) {
+          cameraAnimTargetRef.current = computeCameraForPreset(preset, modelRef.current);
+        },
       }),
       []
     );
@@ -233,14 +282,12 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
 
     useEffect(() => {
       if (resetCameraTrigger > 0) {
-        setCamera({ panX: 0, panY: 0.01, zoom: 1.0 });
+        cameraAnimTargetRef.current = { panX: 0, panY: 0.01, zoom: 1.0 };
       }
     }, [resetCameraTrigger]);
 
     useEffect(() => {
-      if (activeMotion?.id === 'bounce') {
-        triggerBounceImpulse(solverRef.current.state, 1.15);
-      }
+      motionBounceFiredRef.current = 0;
     }, [activeMotion]);
 
     useEffect(() => {
@@ -274,12 +321,12 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       };
     }, []);
 
+    // Webcam tracker lifecycle
     useEffect(() => {
       let cancelled = false;
       const startWebcam = async () => {
         if (settings.trackingMode !== 'webcam') {
           trackerRef.current?.stop();
-          audioRef.current?.stop();
           onWebcamError?.(null);
           return;
         }
@@ -291,15 +338,10 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           await trackerRef.current.start(videoEl);
           if (cancelled) {
             trackerRef.current.stop();
-            return;
-          }
-          if (trackingConfig.audioLipSync) {
-            if (!audioRef.current) audioRef.current = new AudioLipSyncAnalyzer();
-            await audioRef.current.start().catch(() => {});
           }
         } catch (err: any) {
           if (!cancelled) {
-            onWebcamError?.(err?.message || '摄像头启动失败，请确认权限或 HTTPS 环境');
+            onWebcamError?.(err?.message || tRef.current.webcamStartFailed);
           }
         }
       };
@@ -307,7 +349,33 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       return () => {
         cancelled = true;
       };
-    }, [settings.trackingMode, trackingConfig.audioLipSync, onWebcamError]);
+    }, [settings.trackingMode, onWebcamError]);
+
+    // Independent live microphone lip-sync lifecycle (works in ANY tracking mode!)
+    useEffect(() => {
+      let cancelled = false;
+      const syncMic = async () => {
+        if (!trackingConfig.audioLipSync) {
+          audioRef.current?.stop();
+          onMicError?.(null);
+          return;
+        }
+        try {
+          onMicError?.(null);
+          if (!audioRef.current) audioRef.current = new AudioLipSyncAnalyzer();
+          await audioRef.current.start();
+          if (cancelled) audioRef.current.stop();
+        } catch (err: any) {
+          if (!cancelled) {
+            onMicError?.(err?.message || tRef.current.toastMicFailed);
+          }
+        }
+      };
+      void syncMic();
+      return () => {
+        cancelled = true;
+      };
+    }, [trackingConfig.audioLipSync, onMicError]);
 
     useEffect(() => {
       return () => {
@@ -327,7 +395,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         rendererRef.current = renderer;
         setWebglError(null);
       } catch (err: any) {
-        setWebglError(err?.message || 'WebGL2 初始化失败');
+        setWebglError(err?.message || tRef.current.webglInitFailed);
         return;
       }
 
@@ -338,7 +406,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       let fpsFrames = 0;
       let fpsLastReport = performance.now();
       let lastTelemetryAt = 0;
-      let lastIdleLabel: string | null = null;
+      let lastIdleActId: string | null = null;
 
       const handleResize = () => {
         const rect = container.getBoundingClientRect();
@@ -354,6 +422,26 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
         lastTime = now;
 
+        // Smooth camera preset easing
+        if (cameraAnimTargetRef.current) {
+          const tgt = cameraAnimTargetRef.current;
+          const cur = cameraRef.current;
+          const k = 1 - Math.exp(-9.5 * dt);
+          const next: CameraTransform = {
+            panX: cur.panX + (tgt.panX - cur.panX) * k,
+            panY: cur.panY + (tgt.panY - cur.panY) * k,
+            zoom: cur.zoom + (tgt.zoom - cur.zoom) * k,
+          };
+          const done =
+            Math.abs(next.panX - tgt.panX) < 0.001 &&
+            Math.abs(next.panY - tgt.panY) < 0.001 &&
+            Math.abs(next.zoom - tgt.zoom) < 0.003;
+          const applied = done ? tgt : next;
+          cameraRef.current = applied;
+          setCamera(applied);
+          if (done) cameraAnimTargetRef.current = null;
+        }
+
         const s = settingsRef.current;
         const base = manualParamsRef.current;
         const target: RigParams = { ...base };
@@ -363,16 +451,21 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           target.breath = Math.min(1, Math.max(0, base.breath + breathWave * 0.65));
         }
 
+        // Subtle organic eye micro-saccade when alive
+        if (s.trackingMode !== 'manual' && !s.editLandmarks) {
+          const microSec = now * 0.001;
+          const saccadeX = Math.sin(microSec * 1.9) * Math.sin(microSec * 0.41) * 0.045;
+          const saccadeY = Math.cos(microSec * 1.45) * Math.sin(microSec * 0.37) * 0.03;
+          target.eyeBallX = Math.max(-1, Math.min(1, target.eyeBallX + saccadeX));
+          target.eyeBallY = Math.max(-1, Math.min(1, target.eyeBallY + saccadeY));
+        }
+
         let webcamApplied = false;
         if (s.trackingMode === 'webcam' && trackerRef.current?.isRunning()) {
           const stepRes = trackerRef.current.step(trackingCfgRef.current);
           if (stepRes.params) {
             Object.assign(target, stepRes.params);
             webcamApplied = true;
-          }
-          if (trackingCfgRef.current.audioLipSync && audioRef.current) {
-            const micMouth = audioRef.current.getMouthOpen();
-            target.mouthOpenY = Math.max(target.mouthOpenY, micMouth);
           }
           if (trackingCfgRef.current.privacyMode && privacyCanvasRef.current) {
             drawPrivacyPointCloud(
@@ -384,6 +477,15 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           if (onTelemetryUpdate && now - lastTelemetryAt > 120) {
             lastTelemetryAt = now;
             onTelemetryUpdate(stepRes.telemetry);
+          }
+        }
+
+        // Live microphone lip-sync (active in any mode!)
+        if (trackingCfgRef.current.audioLipSync && audioRef.current) {
+          const micMouth = audioRef.current.getMouthOpen();
+          if (micMouth > 0.02) {
+            target.mouthOpenY = Math.max(target.mouthOpenY, micMouth);
+            target.mouthFunnel = Math.max(target.mouthFunnel, micMouth * 0.32 * (0.5 + 0.5 * Math.sin(now * 0.012)));
           }
         }
 
@@ -421,45 +523,93 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         const idleRes = stepIdleDirector(directorRef.current, target, now, dt, {
           enabled: idleEnabled,
           pointerActive: allowPointer,
-          manualMotionActive: Boolean(activeMotionRef.current),
+          manualMotionActive: Boolean(activeMotionRef.current) || Boolean(headPatUntilRef.current),
           manualExpressionActive: manualExprRef.current,
           manualSliderCooldownUntil: sliderCooldownRef.current,
         });
         if (idleRes.triggerBounceStrength) {
           triggerBounceImpulse(solverRef.current.state, idleRes.triggerBounceStrength);
         }
-        if (onIdleLabelChange && idleRes.activeLabel !== lastIdleLabel) {
-          lastIdleLabel = idleRes.activeLabel;
-          onIdleLabelChange(idleRes.activeLabel);
+        if (onIdleActChange && idleRes.activeActId !== lastIdleActId) {
+          lastIdleActId = idleRes.activeActId;
+          onIdleActChange(idleRes.activeActId);
         }
 
+        // Interactive head-pat warm reaction
+        const pat = headPatUntilRef.current;
+        if (pat) {
+          const pt = (now - pat.startedAt) / pat.durationMs;
+          if (pt >= 1) {
+            headPatUntilRef.current = null;
+          } else {
+            const env = Math.sin(pt * Math.PI);
+            target.eyeLOpen = Math.max(0, target.eyeLOpen * (1 - 0.86 * env));
+            target.eyeROpen = Math.max(0, target.eyeROpen * (1 - 0.86 * env));
+            target.eyeLSmile = Math.min(1, Math.max(target.eyeLSmile, 0.95 * env));
+            target.eyeRSmile = Math.min(1, Math.max(target.eyeRSmile, 0.95 * env));
+            target.cheekBlush = Math.min(1, target.cheekBlush + 0.58 * env);
+            target.angleZ = Math.max(-30, Math.min(30, target.angleZ + pat.dir * 9 * env));
+            target.angleY = Math.max(-30, Math.min(30, target.angleY - 5 * env));
+            target.mouthForm = Math.min(1, target.mouthForm + 0.55 * env);
+          }
+        }
+
+        // Full-channel Procedural Motion blending (all 12 motions!)
         const motion = activeMotionRef.current;
         if (motion) {
           const preset = MOTION_PRESETS.find((m) => m.id === motion.id);
           const dur = preset?.durationMs || 1500;
-          const t = (now - motion.startedAt) / dur;
-          if (t >= 1) {
+          const mt = (now - motion.startedAt) / dur;
+          if (mt >= 1) {
             onMotionComplete();
           } else {
-            const ov = evaluateMotion(motion.id, t);
+            if (
+              preset?.bounceAt !== undefined &&
+              motionBounceFiredRef.current !== motion.startedAt &&
+              mt >= preset.bounceAt
+            ) {
+              motionBounceFiredRef.current = motion.startedAt;
+              triggerBounceImpulse(solverRef.current.state, preset.bounceStrength ?? 1.0);
+            }
+            const ov = evaluateMotion(motion.id, mt);
             if (ov.angleX !== undefined) target.angleX = Math.max(-30, Math.min(30, target.angleX + ov.angleX));
             if (ov.angleY !== undefined) target.angleY = Math.max(-30, Math.min(30, target.angleY + ov.angleY));
             if (ov.angleZ !== undefined) target.angleZ = Math.max(-30, Math.min(30, target.angleZ + ov.angleZ));
             if (ov.bodyAngleX !== undefined) target.bodyAngleX = Math.max(-15, Math.min(15, target.bodyAngleX + ov.bodyAngleX));
+            if (ov.bodyAngleY !== undefined) target.bodyAngleY = Math.max(-10, Math.min(10, target.bodyAngleY + ov.bodyAngleY));
             if (ov.bodyAngleZ !== undefined) target.bodyAngleZ = Math.max(-12, Math.min(12, target.bodyAngleZ + ov.bodyAngleZ));
             if (ov.eyeLOpen !== undefined) target.eyeLOpen = Math.max(0, Math.min(1.25, target.eyeLOpen * ov.eyeLOpen));
             if (ov.eyeROpen !== undefined) target.eyeROpen = Math.max(0, Math.min(1.25, target.eyeROpen * ov.eyeROpen));
-            if (ov.mouthOpenY !== undefined) target.mouthOpenY = Math.max(target.mouthOpenY, ov.mouthOpenY);
-            if (ov.browY !== undefined) {
+            if (ov.eyeLSmile !== undefined) target.eyeLSmile = Math.max(target.eyeLSmile, Math.min(1, ov.eyeLSmile));
+            if (ov.eyeRSmile !== undefined) target.eyeRSmile = Math.max(target.eyeRSmile, Math.min(1, ov.eyeRSmile));
+            if (ov.eyeBallX !== undefined) target.eyeBallX = Math.max(-1, Math.min(1, target.eyeBallX + ov.eyeBallX));
+            if (ov.eyeBallY !== undefined) target.eyeBallY = Math.max(-1, Math.min(1, target.eyeBallY + ov.eyeBallY));
+            if (ov.eyeStarry !== undefined) target.eyeStarry = Math.max(target.eyeStarry, Math.min(1, ov.eyeStarry));
+            if (ov.mouthOpenY !== undefined) target.mouthOpenY = Math.max(target.mouthOpenY, Math.min(1, ov.mouthOpenY));
+            if (ov.mouthForm !== undefined) target.mouthForm = Math.max(-1, Math.min(1, target.mouthForm + ov.mouthForm));
+            if (ov.mouthFunnel !== undefined) target.mouthFunnel = Math.max(target.mouthFunnel, Math.min(1, ov.mouthFunnel));
+            if (ov.mouthPucker !== undefined) target.mouthPucker = Math.max(target.mouthPucker, Math.min(1, ov.mouthPucker));
+            if (ov.cheekPuff !== undefined) target.cheekPuff = Math.max(target.cheekPuff, Math.min(1, ov.cheekPuff));
+            if (ov.cheekBlush !== undefined) target.cheekBlush = Math.max(0, Math.min(1, target.cheekBlush + ov.cheekBlush));
+            if (ov.browLY !== undefined || ov.browRY !== undefined) {
+              if (ov.browLY !== undefined) target.browLY = Math.max(-1, Math.min(1, target.browLY + ov.browLY));
+              if (ov.browRY !== undefined) target.browRY = Math.max(-1, Math.min(1, target.browRY + ov.browRY));
+              target.browY = (target.browLY + target.browRY) * 0.5;
+            } else if (ov.browY !== undefined) {
               target.browY = Math.max(-1, Math.min(1, target.browY + ov.browY));
               target.browLY = target.browY;
               target.browRY = target.browY;
             }
+            if (ov.browLAngle !== undefined) target.browLAngle = Math.max(-1, Math.min(1, target.browLAngle + ov.browLAngle));
+            if (ov.browRAngle !== undefined) target.browRAngle = Math.max(-1, Math.min(1, target.browRAngle + ov.browRAngle));
+            if (ov.armL !== undefined) target.armL = Math.max(-1, Math.min(1, target.armL + ov.armL));
+            if (ov.armR !== undefined) target.armR = Math.max(-1, Math.min(1, target.armR + ov.armR));
+            if (ov.breath !== undefined) target.breath = Math.max(target.breath, Math.min(1, ov.breath));
             if (ov.wind !== undefined) target.wind = Math.max(target.wind, ov.wind);
           }
         }
 
-        // Mixel Commercial Asymmetric Blink Envelope (fast snap shut -> 48ms crisp 0.0 hold -> silky reopen)
+        // Mixel Commercial Asymmetric Blink Envelope
         const blinkSample = !webcamApplied
           ? stepBlinkDirector(blinkDirectorRef.current, now, dt, {
               enabled: s.autoBlink,
@@ -480,8 +630,6 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         sp.angleY += (target.angleY - sp.angleY) * lerpHead;
         sp.angleZ += (target.angleZ - sp.angleZ) * lerpHead;
 
-        // Keep base expression eye-open smooth while applying the C1-smooth asymmetric blink
-        // envelope with ZERO low-pass clipping so sp.eyeLOpen cleanly reaches exact 0.000!
         if (eyeOverrideRef.current) {
           sp.eyeLOpen = eyeOverrideRef.current.eyeL;
           sp.eyeROpen = eyeOverrideRef.current.eyeR;
@@ -642,6 +790,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         }
       }
       if (e.button === 2) {
+        cameraAnimTargetRef.current = null;
         dragStateRef.current = {
           mode: 'pan',
           startX: e.clientX,
@@ -668,12 +817,13 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       if (e.pointerType === 'touch' && touchPointersRef.current.has(e.pointerId)) {
         touchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (touchPointersRef.current.size === 2 && pinchStartRef.current) {
+          cameraAnimTargetRef.current = null;
           const pts = [...touchPointersRef.current.values()];
           const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
           const ratio = dist / Math.max(10, pinchStartRef.current.dist);
           setCamera((c) => ({
             ...c,
-            zoom: Math.max(0.5, Math.min(2.6, pinchStartRef.current!.zoom * ratio)),
+            zoom: Math.max(0.5, Math.min(2.8, pinchStartRef.current!.zoom * ratio)),
           }));
           return;
         }
@@ -734,7 +884,31 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       }
       const ds = dragStateRef.current;
       if (ds.mode === 'look' && !ds.moved && !settings.editLandmarks) {
-        triggerBounceImpulse(solverRef.current.state, 1.0);
+        const normPt = clientToNorm(e.clientX, e.clientY);
+        const hc = model.landmarks.headCenter;
+        const fr = model.landmarks.faceRadius;
+        const inHeadZone =
+          Math.abs(normPt.x - hc.x) < fr.rx * 1.45 &&
+          normPt.y < hc.y + fr.ry * 0.65 &&
+          normPt.y > hc.y - fr.ry * 1.6;
+        if (inHeadZone) {
+          triggerHeadPatImpulse(solverRef.current.state, 0.85);
+          headPatUntilRef.current = {
+            startedAt: performance.now(),
+            durationMs: 1350,
+            dir: normPt.x >= hc.x ? 1 : -1,
+          };
+          const el = containerRef.current;
+          if (el) {
+            const rect = el.getBoundingClientRect();
+            const key = Date.now();
+            setPatRipple({ x: e.clientX - rect.left, y: e.clientY - rect.top, key });
+            setTimeout(() => setPatRipple((curr) => (curr?.key === key ? null : curr)), 720);
+          }
+          onHeadPat?.();
+        } else {
+          triggerBounceImpulse(solverRef.current.state, 1.0);
+        }
       }
       dragStateRef.current.mode = 'none';
       if ((e.currentTarget as HTMLElement).hasPointerCapture?.(e.pointerId)) {
@@ -747,10 +921,11 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       if (!el) return;
       const onWheel = (e: WheelEvent) => {
         e.preventDefault();
+        cameraAnimTargetRef.current = null;
         const factor = e.deltaY < 0 ? 1.08 : 0.92;
         setCamera((c) => ({
           ...c,
-          zoom: Math.max(0.45, Math.min(2.6, Number((c.zoom * factor).toFixed(3)))),
+          zoom: Math.max(0.45, Math.min(2.8, Number((c.zoom * factor).toFixed(3)))),
         }));
       };
       el.addEventListener('wheel', onWheel, { passive: false });
@@ -765,6 +940,21 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         : settings.background === 'ink' || settings.background === 'scene'
         ? 'bg-stage-ink'
         : 'bg-stage-paper';
+
+    const lighting = settings.lighting ?? 'atelier';
+    const showLighting =
+      lighting !== 'flat' &&
+      settings.background !== 'chroma' &&
+      settings.background !== 'grid';
+
+    const lightingClass =
+      lighting === 'prism'
+        ? 'stage-light-prism'
+        : lighting === 'sunset'
+        ? 'stage-light-sunset'
+        : lighting === 'moonlight'
+        ? 'stage-light-moonlight'
+        : 'stage-light-atelier';
 
     const getPinCoord = (key: LandmarkPinKey) => {
       const lm = model.landmarks;
@@ -806,7 +996,41 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             />
           ))}
 
+        {/* Studio Atmospheric Lighting Layer */}
+        {showLighting && (
+          <>
+            <div className={`pointer-events-none absolute inset-0 z-[2] transition-opacity duration-500 ${lightingClass}`} />
+            <div className="pointer-events-none absolute bottom-[12%] left-1/2 -translate-x-1/2 w-[56%] h-[18%] z-[3] stage-floor-glow blur-2xl" />
+          </>
+        )}
+
+        {/* Director Cinema Framing Guides (Toggleable) */}
+        {settings.showDirectorFrame && !cleanMode && settings.background !== 'chroma' && (
+          <div className="pointer-events-none absolute inset-5 z-[15]">
+            <div className="absolute top-0 left-0 w-5 h-5 border-t border-l border-[var(--mx-champagne)]/45" />
+            <div className="absolute top-0 right-0 w-5 h-5 border-t border-r border-[var(--mx-champagne)]/45" />
+            <div className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-[var(--mx-champagne)]/45" />
+            <div className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-[var(--mx-champagne)]/45" />
+            <div className="absolute inset-y-0 left-1/3 w-px bg-white/[0.04]" />
+            <div className="absolute inset-y-0 right-1/3 w-px bg-white/[0.04]" />
+            <div className="absolute inset-x-0 top-1/3 h-px bg-white/[0.04]" />
+            <div className="absolute inset-x-0 bottom-1/3 h-px bg-white/[0.04]" />
+            <div className="absolute top-10 left-2 text-[9px] font-mono-num tracking-widest uppercase text-[var(--mx-text-faint)]">
+              ZOOM {Math.round(camera.zoom * 100)}%
+            </div>
+          </div>
+        )}
+
         <canvas ref={canvasRef} className="relative z-10 w-full h-full block cursor-grab active:cursor-grabbing" />
+
+        {/* Subtle warm ripple when patting character head */}
+        {patRipple && (
+          <div
+            key={patRipple.key}
+            style={{ left: patRipple.x, top: patRipple.y }}
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full border border-[var(--mx-champagne)]/75 bg-[var(--mx-champagne)]/15 animate-ping"
+          />
+        )}
 
         <video
           ref={videoRef}
@@ -814,16 +1038,16 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           playsInline
           className={`fixed z-30 rounded-xl border border-white/20 shadow-xl object-cover transition-opacity ${
             settings.trackingMode === 'webcam' && !trackingConfig.privacyMode && !cleanMode
-              ? 'bottom-20 lg:bottom-5 left-4 lg:left-[288px] w-40 h-28 opacity-100 pointer-events-auto'
+              ? 'bottom-24 left-16 w-40 h-28 opacity-100 pointer-events-auto'
               : 'w-1 h-1 opacity-0 pointer-events-none -left-96'
           } ${trackingConfig.mirror ? '-scale-x-100' : ''}`}
         />
 
         {settings.trackingMode === 'webcam' && trackingConfig.privacyMode && !cleanMode && (
-          <div className="fixed z-30 bottom-20 lg:bottom-5 left-4 lg:left-[288px] w-44 rounded-xl overflow-hidden border border-cyan-400/35 shadow-xl bg-slate-950/90 backdrop-blur-md">
+          <div className="fixed z-30 bottom-24 left-16 w-44 rounded-xl overflow-hidden border border-cyan-400/35 shadow-xl bg-slate-950/90 backdrop-blur-md">
             <canvas ref={privacyCanvasRef} width={220} height={140} className="w-full h-28 block" />
             <div className="px-2 py-1 text-[10px] font-medium text-cyan-300 flex items-center justify-between">
-              <span>Privacy Point-Cloud</span>
+              <span>{t.privacyMode}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             </div>
           </div>
@@ -831,8 +1055,8 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
 
         {webglError && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6">
-            <div className="max-w-md rounded-2xl border border-rose-500/40 bg-white dark:bg-slate-900 p-5 text-center shadow-xl">
-              <p className="text-rose-500 font-semibold mb-1">WebGL2 渲染器初始化失败</p>
+            <div className="max-w-md rounded-2xl border border-rose-500/40 bg-[var(--mx-surface)] p-5 text-center shadow-xl">
+              <p className="text-rose-500 font-semibold mb-1">{t.webglInitFailed}</p>
               <p className="text-xs opacity-75">{webglError}</p>
             </div>
           </div>
@@ -840,20 +1064,20 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
 
         {settings.editLandmarks && !cleanMode && (
           <div className="absolute inset-0 pointer-events-none z-30">
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full border border-indigo-500/35 bg-white/95 dark:bg-slate-900/95 px-4 py-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 backdrop-blur-md shadow-md whitespace-nowrap">
-              锚点校准模式：直接拖拽彩色控制点对齐双眼、嘴部、颈部枢纽与发根
+            <div className="absolute top-14 left-1/2 -translate-x-1/2 rounded-full border border-[var(--mx-champagne)]/45 bg-[var(--mx-glass-dense)] px-4 py-1.5 text-xs font-medium text-[var(--mx-champagne)] backdrop-blur-md shadow-md whitespace-nowrap max-w-[92%] truncate">
+              {t.anchorBanner}
             </div>
-            {LANDMARK_PINS.map((pin) => {
-              const pt = getPinCoord(pin.key);
+            {LANDMARK_PIN_KEYS.map((key) => {
+              const pt = getPinCoord(key);
               const pos = normToStagePercent(pt.x, pt.y);
-              const isActive = draggingPin === pin.key;
+              const isActive = draggingPin === key;
               return (
                 <div
-                  key={pin.key}
+                  key={key}
                   style={{ left: pos.left, top: pos.top }}
                   onPointerDown={(e) => {
                     e.stopPropagation();
-                    setDraggingPin(pin.key);
+                    setDraggingPin(key);
                   }}
                   className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 group cursor-move"
                 >
@@ -861,14 +1085,14 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
                     className={`w-4 h-4 rounded-full border-2 border-white shadow-md transition-transform ${
                       isActive ? 'scale-135' : 'group-hover:scale-125'
                     }`}
-                    style={{ backgroundColor: pin.color }}
+                    style={{ backgroundColor: LANDMARK_PIN_COLORS[key] }}
                   />
                   <span
                     className={`absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-medium text-white shadow ${
-                      pin.key === 'headCenter' ? '-top-6' : 'top-5'
+                      key === 'headCenter' ? '-top-6' : 'top-5'
                     }`}
                   >
-                    {pin.label}
+                    {t.landmarkPins[key]}
                   </span>
                 </div>
               );

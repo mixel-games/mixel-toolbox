@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://mixel.games/tools/live2d">
-    <img src="./docs/studio-mixel-chan-dark.png" alt="Mixel Live2D Studio Obsidian Atelier — 26-Layer WebGL2 Mixel-Chan Showcase" width="100%" />
+    <img src="./docs/studio-mixel-chan-dark.png" alt="Mixel Live2D Studio Director Stage — 26-Layer WebGL2 Mixel-Chan Showcase" width="100%" />
   </a>
 </p>
 
@@ -73,7 +73,7 @@ Most lightweight web Live2D viewers squash the entire eye texture vertically whe
 - **Commercial 3-Phase Asymmetric Blink Curve**: `66ms` fast `EaseInQuad` drop → `48ms` solid `0.000` full-closed hold → `140ms` elastic cubic reopen with subtle micro-overshoot, natural double-blinks, L/R micro-asymmetry, and a built-in **`0.25x` slow-motion inspection mode**.
 - **Top-Down Curtain Occlusion**: The sclera top edge, upper eyelash arc, and eyelid crease move together 1:1 while the iris stays **rigid and un-squashed** inside a WebGL2 Hardware Stencil mask (`eye_white` clips `eye_iris` + `eye_highlight`).
 - **Dual Closed-Eye States**: Distinct resting closed eyes (`eye_closed_l/r`) vs happy `^ ^` smiling eyes (`eye_smile_l/r`), with `lashThroughBangs` depth continuity and zero-ghosting crossfading.
-- **Unified Multi-Tier Deformation**: Renders **Tier 0** (5-layer local split), **Tier 1** (6–12 layer AI auto-rig / `komarig/v1`), and **Tier 2** (26–47 layer Pro rigs) on one unified data-driven WebGL2 pipeline — featuring 4×4 Cubic Bézier FFD, 3×3 Quadratic Head Warp Cage, **Crown-Weld** anti-hair-split locks, dynamic bangs forehead cast shadow, translucent brows (`透眉`), and coupled multi-stage **Physics3** (Eye Jelly, hair cascade, bust, skirt, click-bounce).
+- **Unified Multi-Tier Deformation**: Renders **Tier 0** (5-layer local split), **Tier 1** (6–12 layer AI auto-rig / `komarig/v1`), and **Tier 2** (26–47 layer Pro rigs) on one unified data-driven WebGL2 pipeline — featuring **16 expressive mood presets** (with intensity scaling & procedural starry-eye sparkles), **12 full-channel procedural motions**, **4 multi-act Showreels**, **5 studio lighting presets**, 4×4 Cubic Bézier FFD, 3×3 Quadratic Head Warp Cage, **Crown-Weld** anti-hair-split locks, dynamic bangs forehead cast shadow, translucent brow-through-bangs, and coupled multi-stage **Physics3** (Eye Jelly, hair cascade, bust, skirt, head-pat & click-bounce).
 
 ### 2. 100% Offline Privacy Face Tracking (`@mixel/live2d-tracker`)
 - **Zero External CDN**: MediaPipe WASM runtime and `face_landmarker.task` ship locally under `apps/live2d-studio/public/mediapipe/`.

@@ -63,7 +63,7 @@ export async function exportMixelH5StarterZip(model: AvatarModel): Promise<void>
 
   const safeTitle = model.name.replace(/[<>]/g, '');
   const html = `<!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -72,12 +72,12 @@ export async function exportMixelH5StarterZip(model: AvatarModel): Promise<void>
     html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:radial-gradient(circle at 50% 40%, #1d2438 0%, #0d1018 100%); font-family:system-ui,sans-serif; color:#f3f5fa; }
     canvas { display:block; width:100%; height:100%; cursor:grab; }
     .hud { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:rgba(20,24,36,0.78); backdrop-filter:blur(10px); border:1px solid rgba(255,255,255,0.14); border-radius:999px; padding:8px 18px; font-size:13px; display:flex; gap:12px; align-items:center; }
-    .badge { color:#818cf8; font-weight:700; }
+    .badge { color:#e4cfa9; font-weight:700; }
   </style>
 </head>
 <body>
   <canvas id="stage"></canvas>
-  <div class="hud"><span class="badge">${safeTitle}</span><span>移动鼠标互动 · 点击小跳 · Built with Mixel Live2D Studio</span></div>
+  <div class="hud"><span class="badge">${safeTitle}</span><span>Move cursor to interact · Click to hop · Built with Mixel Live2D Studio</span></div>
   <script>
   (async function(){
     const canvas = document.getElementById('stage');

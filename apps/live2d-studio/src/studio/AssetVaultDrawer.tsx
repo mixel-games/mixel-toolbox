@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import type { AvatarModel, HistoryRecordMeta } from '@mixel/live2d-engine';
 import { BUILTIN_PRESET_MODELS } from '../data/builtinModels';
+import type { StudioStrings } from '../i18n/translations';
 
 interface AssetVaultDrawerProps {
+  t: StudioStrings;
   open: boolean;
   activeModelId: string;
   history: HistoryRecordMeta[];
@@ -28,6 +30,7 @@ interface AssetVaultDrawerProps {
 }
 
 export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
+  t,
   open,
   activeModelId,
   history,
@@ -53,8 +56,11 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
-      <div className="mx-glass-dense w-full max-w-md h-full flex flex-col border-l border-[var(--mx-border-strong)]">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div
+        className="mx-glass-dense w-full max-w-md h-full flex flex-col border-l border-[var(--mx-border-strong)]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--mx-border)] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -62,16 +68,14 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
               <Archive className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[var(--mx-text)]">Mixel 模型资产库</h2>
-              <p className="text-[11px] text-[var(--mx-text-muted)]">
-                官方示范模型 · 本机 IndexedDB 作品 · 外部归档导入
-              </p>
+              <h2 className="text-sm font-semibold text-[var(--mx-text)]">{t.vaultTitle}</h2>
+              <p className="text-[11px] text-[var(--mx-text-muted)]">{t.vaultSubtitle}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)]"
-            aria-label="关闭"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)] cursor-pointer"
+            aria-label={t.closeLabel}
           >
             <X className="w-4 h-4" />
           </button>
@@ -83,12 +87,15 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-[var(--mx-text-muted)] uppercase tracking-wider">
-                官方原创示范模型（MIT 开源）
+                {t.vaultOfficialSection}
               </span>
             </div>
             <div className="grid grid-cols-1 gap-2">
               {BUILTIN_PRESET_MODELS.map((preset) => {
                 const isActive = preset.id === activeModelId;
+                const copy = t.builtinModels[preset.id];
+                const displayName = copy?.name || preset.name;
+                const displaySub = copy?.subtitle || preset.subtitle;
                 return (
                   <button
                     key={preset.id}
@@ -97,7 +104,7 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
                       onSelectPreset(preset);
                       onClose();
                     }}
-                    className={`w-full text-left rounded-xl p-2.5 border flex items-center gap-3 transition ${
+                    className={`w-full text-left rounded-xl p-2.5 border flex items-center gap-3 transition cursor-pointer ${
                       isActive
                         ? 'mx-chip-active'
                         : 'bg-[var(--mx-surface-raised)] border-[var(--mx-border)] hover:border-[var(--mx-border-strong)]'
@@ -105,21 +112,21 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
                   >
                     <img
                       src={preset.sourceImageUrl}
-                      alt={preset.name}
+                      alt={displayName}
                       className="w-12 h-14 object-cover rounded-lg checker-thumb shrink-0 border border-[var(--mx-border)]"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-semibold text-[var(--mx-text)] truncate">
-                          {preset.name}
+                          {displayName}
                         </span>
                         <Sparkles className="w-3 h-3 text-[var(--mx-champagne)] shrink-0" />
                       </div>
                       <p className="text-[10px] text-[var(--mx-text-muted)] line-clamp-2 mt-0.5">
-                        {preset.subtitle}
+                        {displaySub}
                       </p>
                       <div className="text-[10px] font-mono-num text-[var(--mx-text-faint)] mt-1">
-                        {preset.parts.length} 图层 · {preset.width}×{preset.height}
+                        {preset.parts.length} {t.layersUnit} · {preset.width}×{preset.height}
                       </div>
                     </div>
                   </button>
@@ -132,24 +139,24 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-medium text-[var(--mx-text-muted)] uppercase tracking-wider">
-                本地保存的作品（{history.length}）
+                {t.vaultLocalSection} ({history.length})
               </span>
               {history.length > 0 && (
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={onExportBackup}
-                    className="text-[11px] text-[var(--mx-champagne)] hover:underline inline-flex items-center gap-1"
+                    className="text-[11px] text-[var(--mx-champagne)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Download className="w-3 h-3" />
-                    <span>整库备份</span>
+                    <span>{t.vaultExportBackup}</span>
                   </button>
                   <button
                     type="button"
                     onClick={onClearHistory}
-                    className="text-[11px] text-rose-400 hover:underline"
+                    className="text-[11px] text-rose-400 hover:underline cursor-pointer"
                   >
-                    清空
+                    {t.vaultClearAll}
                   </button>
                 </div>
               )}
@@ -157,7 +164,7 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
 
             {history.length === 0 ? (
               <div className="rounded-xl p-5 border border-dashed border-[var(--mx-border)] text-center text-xs text-[var(--mx-text-muted)]">
-                暂无本地作品。使用顶部「新建角色」创作或从下方导入模型包后会自动保存于浏览器本地。
+                {t.vaultEmptyHint}
               </div>
             ) : (
               <div className="space-y-2">
@@ -179,7 +186,7 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
                           onSelectHistory(item.id);
                           onClose();
                         }}
-                        className="shrink-0"
+                        className="shrink-0 cursor-pointer"
                       >
                         <img
                           src={item.thumbnailUrl}
@@ -204,7 +211,7 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
                             <button
                               type="button"
                               onClick={() => commitRename(item.id)}
-                              className="p-1 text-emerald-400"
+                              className="p-1 text-emerald-400 cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
                             </button>
@@ -216,13 +223,13 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
                               onSelectHistory(item.id);
                               onClose();
                             }}
-                            className="text-left block w-full"
+                            className="text-left block w-full cursor-pointer"
                           >
                             <div className="text-xs font-semibold text-[var(--mx-text)] truncate">
                               {item.name}
                             </div>
                             <div className="text-[10px] font-mono-num text-[var(--mx-text-muted)] mt-0.5">
-                              {item.partCount} 层 · {new Date(item.updatedAt).toLocaleDateString()}
+                              {item.partCount} {t.layersUnit} · {new Date(item.updatedAt).toLocaleDateString()}
                             </div>
                           </button>
                         )}
@@ -234,16 +241,16 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
                             setEditingId(item.id);
                             setEditingName(item.name);
                           }}
-                          className="p-1.5 rounded-lg text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)]"
-                          title="重命名"
+                          className="p-1.5 rounded-lg text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)] cursor-pointer"
+                          title={t.vaultRenameTitle}
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onDeleteHistory(item.id)}
-                          className="p-1.5 rounded-lg text-[var(--mx-text-muted)] hover:bg-rose-500/15 hover:text-rose-400"
-                          title="删除"
+                          className="p-1.5 rounded-lg text-[var(--mx-text-muted)] hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+                          title={t.vaultDeleteTitle}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -258,7 +265,7 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
           {/* Import External / Third-Party Rig Archives */}
           <section className="space-y-2 pt-2 border-t border-[var(--mx-border)]">
             <span className="text-[11px] font-medium text-[var(--mx-text-muted)] uppercase tracking-wider">
-              导入模型包（兼容多格式）
+              {t.vaultImportSection}
             </span>
             <input
               ref={importRef}
@@ -277,16 +284,14 @@ export const AssetVaultDrawer: React.FC<AssetVaultDrawerProps> = ({
             <button
               type="button"
               onClick={() => importRef.current?.click()}
-              className="w-full rounded-xl p-3.5 border border-dashed border-[var(--mx-border-strong)] bg-[var(--mx-bg-soft)] hover:border-[var(--mx-champagne)] flex items-center justify-center gap-2 text-xs text-[var(--mx-text)] transition"
+              className="w-full rounded-xl p-3.5 border border-dashed border-[var(--mx-border-strong)] bg-[var(--mx-bg-soft)] hover:border-[var(--mx-champagne)] flex items-center justify-center gap-2 text-xs text-[var(--mx-text)] transition cursor-pointer"
             >
               <Upload className="w-4 h-4 text-[var(--mx-champagne)]" />
-              <span>选择 `.mixel2d.zip` / `rig.json` / 社区兼容归档</span>
+              <span>{t.vaultImportBtn}</span>
             </button>
             <p className="text-[10px] text-[var(--mx-text-faint)] leading-relaxed flex items-start gap-1.5">
               <FolderOpen className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-              <span>
-                自动识别 Mixel 官方 `.mixel2d.zip`、LangCore `rig.json` 包与旧版开源模型归档，导入过程 100% 本地解析。
-              </span>
+              <span>{t.vaultImportNote}</span>
             </p>
           </section>
         </div>

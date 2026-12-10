@@ -12,15 +12,21 @@ import {
   evalCubicWarpDelta,
   evalHeadWarpCage,
   evaluateBlinkCurve,
+  evaluateMotion,
+  EXPRESSION_PRESETS,
   inferRoleFromLangCoreId,
   mapCubismParamsToRig,
+  MOTION_PRESETS,
   MultiPendulumChain,
   OneEuroFilter,
+  resolveExpressionOverrides,
   rotateIsotropic,
+  SHOWREEL_PRESETS,
   solveWardrobeParts,
   stepBlinkDirector,
   stepPhysicsSolver,
   triggerBounceImpulse,
+  triggerHeadPatImpulse,
   triggerManualBlink,
   type AvatarModel,
 } from '../src/index.ts';
@@ -246,4 +252,31 @@ test('Asymmetric blink envelope guarantees full 0.0 hold and elastic reopen', ()
     if (sample.eyeLMul === 0) hitZero = true;
   }
   assert.equal(hitZero, true, 'Blink director must reach exact 0.0 during full-closed hold');
+});
+
+test('16 expression presets, intensity scaling, 12 motions, and head-pat physics remain well-bounded', () => {
+  assert.equal(EXPRESSION_PRESETS.length, 16);
+  assert.equal(MOTION_PRESETS.length, 12);
+  assert.ok(SHOWREEL_PRESETS.length >= 4);
+
+  for (const preset of EXPRESSION_PRESETS) {
+    const scaled = resolveExpressionOverrides(preset.id, 1.3);
+    assert.ok(typeof scaled.eyeLOpen === 'number' && scaled.eyeLOpen >= 0 && scaled.eyeLOpen <= 1.25);
+    assert.ok(typeof scaled.cheekBlush === 'number' && scaled.cheekBlush >= 0 && scaled.cheekBlush <= 1);
+    assert.ok(typeof scaled.mouthPucker === 'number' && scaled.mouthPucker >= 0 && scaled.mouthPucker <= 1);
+  }
+
+  for (const m of MOTION_PRESETS) {
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const ov = evaluateMotion(m.id, t);
+      for (const val of Object.values(ov)) {
+        assert.ok(typeof val === 'number' && Number.isFinite(val), `Motion ${m.id} at t=${t} produced non-finite value`);
+      }
+    }
+  }
+
+  const solver = createPhysicsSolver();
+  triggerHeadPatImpulse(solver.state, 0.8);
+  stepPhysicsSolver(solver, DEFAULT_RIG_PARAMS, 0.016, true);
+  assert.ok(Number.isFinite(solver.state.bounce.offsetY));
 });
