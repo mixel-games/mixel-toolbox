@@ -1,0 +1,29 @@
+{
+  "name": "@mixel/live2d-player",
+  "version": "1.0.0",
+  "description": "Lightweight zero-SDK WebGL2 2.5D anime character player — plays .mixel2d.zip, .livliv (read-only), LobeHub, KomaRig, and PNGTuber characters with squishy cheeks, eyelid-curtain blinking, and 5-vowel lip-sync.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@mixel/live2d-engine": "1.0.0"
+  }
+}

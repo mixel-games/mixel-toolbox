@@ -1,14 +1,24 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
+  applyTouchReactionToParams,
+  computeAttachmentAnchors,
   createBlinkDirector,
   createIdleDirector,
   createPhysicsSolver,
+  createSoftPartsRig,
+  evaluateAttendPointer,
   evaluateMotion,
+  evaluateOrganicBreath,
   Live2DWebGL2Renderer,
   MOTION_PRESETS,
+  resolveSoftPartsForModel,
   stepBlinkDirector,
   stepIdleDirector,
   stepPhysicsSolver,
+  stepSoftPartsRig,
+  touchSoftCheekDown,
+  touchSoftCheekMove,
+  touchSoftCheekUp,
   triggerBounceImpulse,
   triggerHeadPatImpulse,
   triggerManualBlink,
@@ -21,6 +31,9 @@ import {
   type MotionId,
   type RigParams,
   type RigPart,
+  type SoftPartsRigState,
+  type StageStickerId,
+  type TouchReactionMood,
   type TrackingTelemetry,
   type ViewerSettings,
 } from '@mixel/live2d-engine';
@@ -35,6 +48,7 @@ import {
   type RecordingResult,
   type RecordingStartInfo,
 } from '../utils/stageRecorder';
+import { StageStickersOverlay, STICKER_META_BY_ID } from './StageStickersOverlay';
 
 export interface StageViewportHandle {
   startRecording: () => RecordingStartInfo;
@@ -55,9 +69,11 @@ interface StageViewportProps {
   settings: ViewerSettings;
   trackingConfig: FaceTrackingConfig;
   activeMotion: { id: MotionId; startedAt: number } | null;
+  activeStickers?: StageStickerId[];
   isRecording?: boolean;
   blinkSlowMo?: boolean;
   highlightedPartId: string | null;
+  soloPartId?: string | null;
   resetCameraTrigger: number;
   cleanMode?: boolean;
   onFpsUpdate: (fps: number) => void;
@@ -66,6 +82,7 @@ interface StageViewportProps {
   onWebcamError?: (err: string | null) => void;
   onMicError?: (err: string | null) => void;
   onHeadPat?: () => void;
+  onCheekReaction?: (mood: TouchReactionMood) => void;
   onLandmarksChange: (next: AvatarLandmarks) => void;
   onMotionComplete: () => void;
 }
@@ -78,6 +95,7 @@ declare global {
       getLastParams: () => RigParams;
       triggerBlink: (doubleBlink?: boolean) => void;
       setEyeOpenOverride: (eyeL: number | null, eyeR?: number | null, smile?: number | null) => void;
+      pinchCheek?: (side: 'left' | 'right', dxNorm: number, dyNorm: number, releaseAfterMs?: number) => boolean;
     };
   }
 }
@@ -144,9 +162,11 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       settings,
       trackingConfig,
       activeMotion,
+      activeStickers = [],
       isRecording = false,
       blinkSlowMo = false,
       highlightedPartId,
+      soloPartId = null,
       resetCameraTrigger,
       cleanMode = false,
       onFpsUpdate,
@@ -155,6 +175,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       onWebcamError,
       onMicError,
       onHeadPat,
+      onCheekReaction,
       onLandmarksChange,
       onMotionComplete,
     },
@@ -167,11 +188,15 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     const rendererRef = useRef<Live2DWebGL2Renderer | null>(null);
     const trackerRef = useRef<WebcamFaceTracker | null>(null);
     const audioRef = useRef<AudioLipSyncAnalyzer | null>(null);
+    const stickerElsRef = useRef<Map<StageStickerId, HTMLDivElement>>(new Map());
 
     const [webglError, setWebglError] = useState<string | null>(null);
     const [camera, setCamera] = useState<CameraTransform>({ panX: 0, panY: 0.01, zoom: 1.0 });
     const [parallax, setParallax] = useState({ x: 0, y: 0 });
     const [patRipple, setPatRipple] = useState<{ x: number; y: number; key: number } | null>(null);
+    const [autoSticker, setAutoSticker] = useState<StageStickerId | null>(null);
+    const [activeCheekMood, setActiveCheekMood] = useState<TouchReactionMood>('none');
+    const [isPinchingCheek, setIsPinchingCheek] = useState(false);
 
     const cameraRef = useRef<CameraTransform>(camera);
     cameraRef.current = camera;
@@ -202,8 +227,13 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     blinkSlowMoRef.current = blinkSlowMo;
     const highlightedPartRef = useRef(highlightedPartId);
     highlightedPartRef.current = highlightedPartId;
+    const soloPartRef = useRef(soloPartId);
+    soloPartRef.current = soloPartId;
 
     const solverRef = useRef(createPhysicsSolver());
+    const softRigRef = useRef<SoftPartsRigState>(
+      createSoftPartsRig(resolveSoftPartsForModel(model), model.landmarks)
+    );
     const directorRef = useRef(createIdleDirector(performance.now()));
     const blinkDirectorRef = useRef(createBlinkDirector(performance.now()));
     const baseEyeSmoothRef = useRef({ eyeLOpen: 1, eyeROpen: 1 });
@@ -212,6 +242,25 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     const smoothParamsRef = useRef<RigParams>({ ...manualParams });
     const externalMocapRef = useRef<{ frame: MocapFrame; receivedAt: number } | null>(null);
     const recorderRef = useRef<StageVideoRecorder | null>(null);
+    const autoStickerTimerRef = useRef<number | null>(null);
+
+    // Keep SoftParts rig aligned whenever model or calibrated landmarks change
+    useEffect(() => {
+      softRigRef.current = createSoftPartsRig(resolveSoftPartsForModel(model), model.landmarks);
+      setActiveCheekMood('none');
+      setIsPinchingCheek(false);
+    }, [model.id, model.softParts, model.landmarks]);
+
+    const flashAutoSticker = (sticker: StageStickerId, durationMs: number) => {
+      setAutoSticker(sticker);
+      if (autoStickerTimerRef.current !== null) {
+        window.clearTimeout(autoStickerTimerRef.current);
+      }
+      autoStickerTimerRef.current = window.setTimeout(() => {
+        setAutoSticker(null);
+        autoStickerTimerRef.current = null;
+      }, durationMs);
+    };
 
     const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
     const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
@@ -267,10 +316,18 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       []
     );
 
-    const pointerTargetRef = useRef({ active: false, nx: 0, ny: 0, lastMovedAt: 0 });
+    const pointerTargetRef = useRef({
+      active: false,
+      nx: 0,
+      ny: 0,
+      speed: 0,
+      faceLingerSec: 0,
+      lastMovedAt: 0,
+      lastGazeBlinkAt: 0,
+    });
     const lastClientPosRef = useRef({ x: -9999, y: -9999 });
     const dragStateRef = useRef<{
-      mode: 'none' | 'look' | 'pan';
+      mode: 'none' | 'look' | 'pan' | 'cheek';
       startX: number;
       startY: number;
       moved: boolean;
@@ -314,6 +371,17 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
               ...(smile !== null && smile !== undefined ? { smile } : {}),
             };
           }
+        },
+        pinchCheek(side: 'left' | 'right', dxNorm: number, dyNorm: number, releaseAfterMs = 0) {
+          const lm = modelRef.current.landmarks;
+          const pt = side === 'left' ? lm.leftCheek : lm.rightCheek;
+          const hit = touchSoftCheekDown(softRigRef.current, pt.x, pt.y, lm);
+          if (!hit.grabbed) return false;
+          touchSoftCheekMove(softRigRef.current, pt.x + dxNorm, pt.y + dyNorm, lm);
+          if (releaseAfterMs > 0) {
+            window.setTimeout(() => touchSoftCheekUp(softRigRef.current), releaseAfterMs);
+          }
+          return true;
         },
       };
       return () => {
@@ -407,10 +475,11 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       let fpsLastReport = performance.now();
       let lastTelemetryAt = 0;
       let lastIdleActId: string | null = null;
+      let lastCheekMood: TouchReactionMood = 'none';
 
       const handleResize = () => {
         const rect = container.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         renderer.resize(rect.width, rect.height, dpr);
       };
       handleResize();
@@ -447,8 +516,8 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         const target: RigParams = { ...base };
 
         if (s.autoBreath) {
-          const breathWave = 0.5 + 0.5 * Math.sin(now * 0.0021);
-          target.breath = Math.min(1, Math.max(0, base.breath + breathWave * 0.65));
+          const breathWave = evaluateOrganicBreath(now * 0.001);
+          target.breath = Math.min(1, Math.max(0, base.breath + breathWave * 0.68));
         }
 
         // Subtle organic eye micro-saccade when alive
@@ -480,20 +549,24 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           }
         }
 
-        // Live microphone lip-sync (active in any mode!)
+        // Live microphone 5-vowel FFT formant lip-sync (active in any mode!)
         if (trackingCfgRef.current.audioLipSync && audioRef.current) {
-          const micMouth = audioRef.current.getMouthOpen();
-          if (micMouth > 0.02) {
-            target.mouthOpenY = Math.max(target.mouthOpenY, micMouth);
-            target.mouthFunnel = Math.max(target.mouthFunnel, micMouth * 0.32 * (0.5 + 0.5 * Math.sin(now * 0.012)));
+          const lip = audioRef.current.getLipSyncFrame(dt);
+          if (lip.mouthOpenY > 0.02) {
+            target.mouthOpenY = Math.max(target.mouthOpenY, lip.mouthOpenY);
+            target.mouthForm = Math.max(-1, Math.min(1, target.mouthForm + lip.mouthForm * 0.85));
+            target.mouthFunnel = Math.max(target.mouthFunnel, lip.mouthFunnel);
+            target.mouthPucker = Math.max(target.mouthPucker, lip.mouthPucker);
           }
         }
 
         const isDraggingLook = dragStateRef.current.mode === 'look';
+        const isHoldingCheek = Boolean(softRigRef.current.grabbedCheekId);
         const pointerFresh =
+          !isHoldingCheek &&
           pointerTargetRef.current.active &&
           (isDraggingLook ||
-            (!isRecordingRef.current && now - pointerTargetRef.current.lastMovedAt < 1800));
+            (!isRecordingRef.current && now - pointerTargetRef.current.lastMovedAt < 2200));
         const allowPointer =
           !webcamApplied &&
           !s.editLandmarks &&
@@ -501,18 +574,30 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           pointerFresh;
 
         if (allowPointer) {
-          const { nx, ny } = pointerTargetRef.current;
-          const r = Math.hypot(nx, ny);
-          const softScale = r > 1e-4 ? Math.tanh(r * 1.05) / r : 0;
-          const mx = nx * softScale;
-          const my = ny * softScale;
-          target.angleX = Math.max(-30, Math.min(30, base.angleX + mx * 20));
-          target.angleY = Math.max(-30, Math.min(30, base.angleY - my * 16));
-          target.angleZ = Math.max(-30, Math.min(30, base.angleZ + mx * 6.5));
-          target.eyeBallX = Math.max(-1, Math.min(1, base.eyeBallX + mx * 0.95));
-          target.eyeBallY = Math.max(-1, Math.min(1, base.eyeBallY - my * 0.85));
-          target.bodyAngleX = Math.max(-15, Math.min(15, base.bodyAngleX + mx * 3.8));
-          target.bodyAngleZ = Math.max(-12, Math.min(12, base.bodyAngleZ + mx * 2.0));
+          const pt = pointerTargetRef.current;
+          pt.speed *= Math.exp(-7 * dt);
+          const nearFace = Math.hypot(pt.nx, pt.ny + 0.15) < 0.72;
+          pt.faceLingerSec = nearFace ? Math.min(4, pt.faceLingerSec + dt) : Math.max(0, pt.faceLingerSec - dt * 2.5);
+          const att = evaluateAttendPointer(pt.nx, pt.ny, pt.speed, pt.faceLingerSec);
+          target.angleX = Math.max(-30, Math.min(30, base.angleX + att.angleX));
+          target.angleY = Math.max(-30, Math.min(30, base.angleY + att.angleY));
+          target.angleZ = Math.max(-30, Math.min(30, base.angleZ + att.angleZ));
+          target.eyeBallX = Math.max(-1, Math.min(1, base.eyeBallX + att.eyeBallX));
+          target.eyeBallY = Math.max(-1, Math.min(1, base.eyeBallY + att.eyeBallY));
+          target.bodyAngleX = Math.max(-15, Math.min(15, base.bodyAngleX + att.bodyAngleX));
+          target.bodyAngleZ = Math.max(-12, Math.min(12, base.bodyAngleZ + att.bodyAngleZ));
+          if (!manualExprRef.current) {
+            target.browLY = Math.max(-1, Math.min(1, target.browLY + att.browLift));
+            target.browRY = Math.max(-1, Math.min(1, target.browRY + att.browLift));
+            target.browY = (target.browLY + target.browRY) * 0.5;
+            if (att.warmSquint > 0.02) {
+              target.eyeLSmile = Math.max(target.eyeLSmile, att.warmSquint);
+              target.eyeRSmile = Math.max(target.eyeRSmile, att.warmSquint);
+              target.cheekBlush = Math.min(1, target.cheekBlush + att.warmSquint * 0.45);
+            }
+          }
+        } else {
+          pointerTargetRef.current.faceLingerSec = Math.max(0, pointerTargetRef.current.faceLingerSec - dt * 2);
         }
 
         const idleEnabled =
@@ -522,7 +607,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           s.autoIdle;
         const idleRes = stepIdleDirector(directorRef.current, target, now, dt, {
           enabled: idleEnabled,
-          pointerActive: allowPointer,
+          pointerActive: allowPointer || isHoldingCheek,
           manualMotionActive: Boolean(activeMotionRef.current) || Boolean(headPatUntilRef.current),
           manualExpressionActive: manualExprRef.current,
           manualSliderCooldownUntil: sliderCooldownRef.current,
@@ -533,6 +618,25 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         if (onIdleActChange && idleRes.activeActId !== lastIdleActId) {
           lastIdleActId = idleRes.activeActId;
           onIdleActChange(idleRes.activeActId);
+        }
+
+        // P3 Tactile Cheek Reaction overlay (shy -> jitome -> puffed, zero neutral-face flicker)
+        if (!manualExprRef.current) {
+          const react = applyTouchReactionToParams(
+            softRigRef.current,
+            target,
+            modelRef.current.landmarks
+          );
+          if (react.activeMood !== lastCheekMood) {
+            lastCheekMood = react.activeMood;
+            setActiveCheekMood(react.activeMood);
+            if (react.activeMood === 'puffed') {
+              flashAutoSticker('anger', 2300);
+            }
+            if (react.activeMood !== 'none') {
+              onCheekReaction?.(react.activeMood);
+            }
+          }
         }
 
         // Interactive head-pat warm reaction
@@ -682,6 +786,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         sp.wind += (target.wind - sp.wind) * lerpMed;
 
         stepPhysicsSolver(solverRef.current, sp, dt, s.physicsEnabled);
+        stepSoftPartsRig(softRigRef.current, sp, dt, s.physicsEnabled ? sp.physicsStrength : 0);
 
         if (renderer.isAllLoaded(activePartsRef.current)) {
           renderer.render(
@@ -693,9 +798,57 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             {
               showMesh: s.showMesh,
               highlightedPartId: recorderRef.current ? null : highlightedPartRef.current,
+              soloPartId: recorderRef.current ? null : soloPartRef.current,
               animePassesEnabled: s.animePassesEnabled,
+              softRig: softRigRef.current,
             }
           );
+        }
+
+        // 60 FPS GPU-composited anchor projection for active stage stickers & twitching props (zero React re-renders!)
+        if (stickerElsRef.current.size > 0) {
+          const rect = container.getBoundingClientRect();
+          const curModel = modelRef.current;
+          const curCam = cameraRef.current;
+          const anchors = computeAttachmentAnchors(curModel, sp, solverRef.current.state);
+          const mw = curModel.width || 864;
+          const mh = curModel.height || 1152;
+          const fitScale = Math.min(rect.width / mw, rect.height / mh) * 0.92 * curCam.zoom;
+          const earDeg = (softRigRef.current.primaryEarAngleRad * 180) / Math.PI;
+
+          stickerElsRef.current.forEach((el, stickerId) => {
+            const meta = STICKER_META_BY_ID[stickerId];
+            if (!meta) return;
+            const anchor = anchors[meta.anchor];
+            if (!anchor) return;
+            const facePx = Math.max(24, anchor.scale * mw * fitScale);
+            const c = Math.cos(anchor.rotationRad);
+            const sRot = Math.sin(anchor.rotationRad);
+            const ox = meta.offsetXFactor * facePx;
+            const oy = meta.offsetYFactor * facePx;
+            const px =
+              (anchor.x - 0.5) * mw * fitScale +
+              rect.width * 0.5 +
+              curCam.panX * rect.width +
+              ox * c -
+              oy * sRot;
+            const py =
+              (anchor.y - 0.5) * mh * fitScale +
+              rect.height * 0.5 +
+              curCam.panY * rect.height +
+              ox * sRot +
+              oy * c;
+            const widthPx = Math.max(18, meta.sizeFactor * facePx);
+            el.style.width = `${widthPx.toFixed(1)}px`;
+            el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${anchor.rotationRad.toFixed(4)}rad)`;
+
+            if (stickerId === 'cat_ears') {
+              const earL = el.querySelector<SVGGElement>('[data-ear-l]');
+              const earR = el.querySelector<SVGGElement>('[data-ear-r]');
+              if (earL) earL.style.transform = `rotate(${(-earDeg * 1.35).toFixed(2)}deg)`;
+              if (earR) earR.style.transform = `rotate(${(earDeg * 1.35).toFixed(2)}deg)`;
+            }
+          });
         }
 
         if (recorderRef.current) {
@@ -766,13 +919,27 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       if (!forceActivate && dist < 2.5) return;
       lastClientPosRef.current = { x: clientX, y: clientY };
       const rect = el.getBoundingClientRect();
-      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = ((clientY - rect.top) / rect.height) * 2 - 1;
+      const nx = Math.max(-1.8, Math.min(1.8, (((clientX - rect.left) / rect.width) * 2 - 1) * 1.2));
+      const ny = Math.max(-1.8, Math.min(1.8, (((clientY - rect.top) / rect.height) * 2 - 1) * 1.2));
+      const now = performance.now();
+      const prev = pointerTargetRef.current;
+      const jump = prev.active ? Math.hypot(nx - prev.nx, ny - prev.ny) : 0;
+      const elapsedSec = Math.max(0.016, (now - prev.lastMovedAt) / 1000);
+      const speed = Math.min(4.0, jump / elapsedSec);
+
+      // Large gaze jumps trigger a realistic synchronized blink (rate-limited to 1.2s)
+      if (jump > 0.72 && settingsRef.current.autoBlink && now - prev.lastGazeBlinkAt > 1200) {
+        triggerManualBlink(blinkDirectorRef.current, false);
+        prev.lastGazeBlinkAt = now;
+      }
+
       pointerTargetRef.current = {
+        ...prev,
         active: true,
-        nx: Math.max(-1.8, Math.min(1.8, nx * 1.2)),
-        ny: Math.max(-1.8, Math.min(1.8, ny * 1.2)),
-        lastMovedAt: performance.now(),
+        nx,
+        ny,
+        speed,
+        lastMovedAt: now,
       };
     };
 
@@ -801,6 +968,32 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         };
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       } else {
+        // Priority 1: Tactile squishy cheek pinch / poke capture!
+        if (!settings.editLandmarks && settings.physicsEnabled) {
+          const normPt = clientToNorm(e.clientX, e.clientY);
+          const hit = touchSoftCheekDown(softRigRef.current, normPt.x, normPt.y, model.landmarks);
+          if (hit.grabbed) {
+            dragStateRef.current = {
+              mode: 'cheek',
+              startX: e.clientX,
+              startY: e.clientY,
+              moved: false,
+              origPanX: camera.panX,
+              origPanY: camera.panY,
+            };
+            setIsPinchingCheek(true);
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            const el = containerRef.current;
+            if (el) {
+              const rect = el.getBoundingClientRect();
+              const key = Date.now();
+              setPatRipple({ x: e.clientX - rect.left, y: e.clientY - rect.top, key });
+              setTimeout(() => setPatRipple((curr) => (curr?.key === key ? null : curr)), 620);
+            }
+            return;
+          }
+        }
+
         dragStateRef.current = {
           mode: 'look',
           startX: e.clientX,
@@ -852,6 +1045,13 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       }
 
       const ds = dragStateRef.current;
+      if (ds.mode === 'cheek') {
+        const normPt = clientToNorm(e.clientX, e.clientY);
+        touchSoftCheekMove(softRigRef.current, normPt.x, normPt.y, model.landmarks);
+        ds.moved = true;
+        return;
+      }
+
       if (ds.mode === 'pan') {
         const el = containerRef.current;
         if (!el) return;
@@ -883,6 +1083,15 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         return;
       }
       const ds = dragStateRef.current;
+      if (ds.mode === 'cheek') {
+        touchSoftCheekUp(softRigRef.current);
+        setIsPinchingCheek(false);
+        dragStateRef.current.mode = 'none';
+        if ((e.currentTarget as HTMLElement).hasPointerCapture?.(e.pointerId)) {
+          (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+        }
+        return;
+      }
       if (ds.mode === 'look' && !ds.moved && !settings.editLandmarks) {
         const normPt = clientToNorm(e.clientX, e.clientY);
         const hc = model.landmarks.headCenter;
@@ -898,6 +1107,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             durationMs: 1350,
             dir: normPt.x >= hc.x ? 1 : -1,
           };
+          flashAutoSticker('hearts', 1550);
           const el = containerRef.current;
           if (el) {
             const rect = el.getBoundingClientRect();
@@ -974,9 +1184,18 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         onPointerLeave={() => {
           if (dragStateRef.current.mode === 'none') {
-            pointerTargetRef.current = { active: false, nx: 0, ny: 0, lastMovedAt: 0 };
+            pointerTargetRef.current = {
+              ...pointerTargetRef.current,
+              active: false,
+              nx: 0,
+              ny: 0,
+              speed: 0,
+              faceLingerSec: 0,
+              lastMovedAt: 0,
+            };
           }
         }}
         onContextMenu={(e) => e.preventDefault()}
@@ -1021,7 +1240,26 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           </div>
         )}
 
-        <canvas ref={canvasRef} className="relative z-10 w-full h-full block cursor-grab active:cursor-grabbing" />
+        <canvas
+          ref={canvasRef}
+          className={`relative z-10 w-full h-full block ${
+            isPinchingCheek ? 'cursor-grabbing' : 'cursor-grab active:cursor-grabbing'
+          }`}
+        />
+
+        {/* P3 Live Head-Anchored Emotion Stickers & Twitching Props (60 FPS GPU-composited) */}
+        <StageStickersOverlay
+          activeStickers={activeStickers}
+          autoSticker={autoSticker}
+          stickerElsRef={stickerElsRef}
+        />
+
+        {/* Live tactile cheek reaction indicator pill */}
+        {!cleanMode && activeCheekMood !== 'none' && (
+          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 rounded-full border border-[var(--mx-champagne)]/45 bg-[var(--mx-glass-dense)] px-3 py-1 text-[11px] font-semibold text-[var(--mx-champagne)] backdrop-blur-md shadow-lg">
+            {t.cheekReactionLabels[activeCheekMood]}
+          </div>
+        )}
 
         {/* Subtle warm ripple when patting character head */}
         {patRipple && (

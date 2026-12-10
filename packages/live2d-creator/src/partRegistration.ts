@@ -10,10 +10,20 @@ export const HEAD_ROI_ROLES: ReadonlySet<PartRole> = new Set<PartRole>([
   'head_base',
   'eye_l',
   'eye_r',
+  'eye_l_pupil',
+  'eye_r_pupil',
+  'eye_l_starry',
+  'eye_r_starry',
   'eye_closed',
+  'eye_smile_l',
+  'eye_smile_r',
   'eyebrows',
   'mouth',
+  'mouth_smile',
   'mouth_open',
+  'mouth_a',
+  'mouth_i',
+  'mouth_o',
 ]);
 
 export interface HeadRoiCrop {
@@ -94,7 +104,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('无法加载图片进行对齐处理'));
+    img.onerror = () => reject(new Error('Failed to load image for registration check'));
     img.src = src;
   });
 }
@@ -149,7 +159,7 @@ export async function buildHeadRoiCrop(
   canvas.width = roiSizePx;
   canvas.height = roiSizePx;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('无法创建 Canvas 2D 上下文');
+  if (!ctx) throw new Error('Failed to create Canvas 2D context');
 
   ctx.clearRect(0, 0, roiSizePx, roiSizePx);
   ctx.imageSmoothingEnabled = true;
@@ -350,7 +360,7 @@ export async function compositeRoiPartToFullCanvas(
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('无法创建全画布合成 Canvas');
+  if (!ctx) throw new Error('Failed to create full-canvas compositing context');
 
   ctx.clearRect(0, 0, outW, outH);
   ctx.imageSmoothingEnabled = true;
@@ -429,7 +439,7 @@ export async function validatePartRegistration(
     return {
       ok: false,
       score: 10,
-      reason: '生成的图层几乎完全透明（未检测到有效部件像素）',
+      reason: 'Extracted layer is nearly empty (no valid part pixels detected)',
       measured: { x0: 0, y0: 0, x1: 0, y1: 0, w: 0, h: 0, cx: 0.5, cy: 0.5, pixelCount },
     };
   }
@@ -468,18 +478,18 @@ export async function validatePartRegistration(
       const reasons: string[] = [];
       if (wRatio > 1 || hRatio > 1) {
         reasons.push(
-          `尺寸过大 (${Math.round(w * 100)}%×${Math.round(h * 100)}%，预期不超过 ${Math.round(maxW * 100)}%×${Math.round(maxH * 100)}%)`
+          `oversized (${Math.round(w * 100)}%×${Math.round(h * 100)}%, expected ≤ ${Math.round(maxW * 100)}%×${Math.round(maxH * 100)}%)`
         );
       }
       if (dRatio > 1) {
         reasons.push(
-          `中心位置偏移 (${Math.round(dist * 100)}% 画布距离，预期接近 ${label})`
+          `center drifted (${Math.round(dist * 100)}% canvas distance from ${label})`
         );
       }
       return {
         ok: false,
         score,
-        reason: reasons.join('，'),
+        reason: reasons.join('; '),
         measured,
       };
     }
@@ -496,7 +506,7 @@ export async function validatePartRegistration(
       Math.max(expectedW * 1.55, expectedW + 0.07),
       Math.max(expectedH * 1.55, expectedH + 0.07),
       Math.max(0.1, rx * 0.9, ry * 0.72),
-      '头部中心'
+      'head center'
     );
   }
 
@@ -509,7 +519,7 @@ export async function validatePartRegistration(
       Math.max(expectedW * 2.3, rx * 1.15),
       Math.max(expectedH * 2.4, ry * 0.85),
       Math.max(0.085, rx * 0.95),
-      '左眼锚点'
+      'left eye anchor'
     );
   }
 
@@ -522,7 +532,7 @@ export async function validatePartRegistration(
       Math.max(expectedW * 2.3, rx * 1.15),
       Math.max(expectedH * 2.4, ry * 0.85),
       Math.max(0.085, rx * 0.95),
-      '右眼锚点'
+      'right eye anchor'
     );
   }
 
@@ -536,7 +546,7 @@ export async function validatePartRegistration(
       Math.max(eyeSpan * 1.9, rx * 2.4),
       Math.max(ry * 1.25, 0.12),
       Math.max(0.09, rx * 0.95),
-      '双眼中心'
+      'eyes center'
     );
   }
 
@@ -550,18 +560,18 @@ export async function validatePartRegistration(
       Math.max(browSpan * 1.9, rx * 2.4),
       Math.max(ry * 1.15, 0.11),
       Math.max(0.09, rx * 0.95),
-      '眉毛中心'
+      'brow center'
     );
   }
 
-  if (role === 'mouth' || role === 'mouth_open') {
+  if (role === 'mouth' || role === 'mouth_open' || role === 'mouth_a' || role === 'mouth_i' || role === 'mouth_o' || role === 'mouth_smile') {
     return checkBox(
       landmarks.mouth.x,
       landmarks.mouth.y,
       Math.max(landmarks.mouth.w * 3.4, rx * 1.15, 0.08),
       Math.max(landmarks.mouth.h * 4.2, ry * 0.95, 0.075),
       Math.max(0.09, rx * 0.95),
-      '嘴部锚点'
+      'mouth anchor'
     );
   }
 
@@ -572,7 +582,7 @@ export async function validatePartRegistration(
       Math.max(rx * 4.2, 0.82),
       Math.max(ry * 3.8, 0.72),
       Math.max(0.28, ry * 1.6),
-      '头部前发区'
+      'front bangs zone'
     );
   }
 

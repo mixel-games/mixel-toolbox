@@ -79,7 +79,7 @@ function resolveHardenedConfig(
     return {
       cfg: { provider: 'mixel-credits', apiKey: '' },
       error:
-        '当前运行在独立开源模式，未挂载 Mixel 站内积分网关。请登录 mixel.games/tools 使用 Mixel AI 积分通道，或在「通道与积分」面板切换为 OpenRouter / Google BYOK。',
+        'Running in standalone open-source mode without Mixel Credits gateway. Sign in at mixel.games/tools/live2d or switch to OpenRouter / Google BYOK in AI Channel settings.',
     };
   }
 
@@ -128,7 +128,7 @@ function resolveHardenedConfig(
   if (keyResolution.blockedServerKeyForCustomHost) {
     return {
       cfg: { provider, apiKey: '' },
-      error: '使用自定义中转 Base URL 时，必须填写你自己的 BYOK API Key（安全策略禁止转发服务端密钥）。',
+      error: 'A custom Base URL requires your own BYOK API key (C-08 policy blocks forwarding server keys).',
     };
   }
 
@@ -153,7 +153,7 @@ function resolveHardenedConfig(
 
 function validateConfig(cfg: ProviderConfig): string | null {
   if (!cfg.apiKey) {
-    return '未配置 API Key。请点击右上角「通道与积分」填入你的 OpenRouter / Google AI Studio Key，或直接使用免 Key「本地零成本快拆」。';
+    return 'API key missing. Open AI Channel settings to add your OpenRouter / Google AI key, or use Instant Local Split.';
   }
   return null;
 }
@@ -210,7 +210,7 @@ export default {
         return jsonResponse(result);
       } catch (err: unknown) {
         return jsonResponse(
-          { ok: false, error: formatProviderError(err, '连接测试失败，请检查 Key 与模型名称。') },
+          { ok: false, error: formatProviderError(err, 'Connection test failed. Check API key and model ID.') },
           500
         );
       }
@@ -225,7 +225,7 @@ export default {
 
       const { prompt, aspectRatio, imageSize } = body;
       if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
-        return jsonResponse({ error: '请输入角色描述提示词。' }, 400);
+        return jsonResponse({ error: 'Please provide a character prompt.' }, 400);
       }
 
       try {
@@ -236,7 +236,7 @@ export default {
         });
         return jsonResponse(result);
       } catch (err: unknown) {
-        return jsonResponse({ error: formatProviderError(err, '生成角色立绘失败。') }, 500);
+        return jsonResponse({ error: formatProviderError(err, 'Portrait generation failed.') }, 500);
       }
     }
 
@@ -249,14 +249,14 @@ export default {
 
       const { imageUrl, imageSize } = body;
       if (!imageUrl || typeof imageUrl !== 'string') {
-        return jsonResponse({ error: '缺少图片数据。' }, 400);
+        return jsonResponse({ error: 'Missing image payload.' }, 400);
       }
 
       try {
         const cleanUrl = await isolateCharacterBackground(cfg, imageUrl, imageSize || '1K');
         return jsonResponse({ imageUrl: cleanUrl });
       } catch (err: unknown) {
-        return jsonResponse({ error: formatProviderError(err, '背景抠图失败。') }, 500);
+        return jsonResponse({ error: formatProviderError(err, 'Background removal failed.') }, 500);
       }
     }
 
@@ -268,13 +268,13 @@ export default {
       if (errMsg) return jsonResponse({ error: errMsg }, 401);
 
       const { imageUrl } = body;
-      if (!imageUrl) return jsonResponse({ error: '缺少图片数据。' }, 400);
+      if (!imageUrl) return jsonResponse({ error: 'Missing image payload.' }, 400);
 
       try {
         const result = await detectCharacterLandmarks(cfg, imageUrl);
         return jsonResponse(result);
       } catch (err: unknown) {
-        return jsonResponse({ error: formatProviderError(err, '锚点识别失败。') }, 500);
+        return jsonResponse({ error: formatProviderError(err, 'Landmark detection failed.') }, 500);
       }
     }
 
@@ -293,9 +293,10 @@ export default {
         aspectRatio,
         precomputedLandmarks,
         precomputedHasTwinTails,
+        headRoi,
       } = body;
       if (!imageUrl || typeof imageUrl !== 'string') {
-        return jsonResponse({ error: '缺少源角色图片。' }, 400);
+        return jsonResponse({ error: 'Missing source character image.' }, 400);
       }
 
       const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
@@ -322,14 +323,14 @@ export default {
               step: 0,
               totalSteps: mode === 'native-layered' ? 7 : 13,
               stage: 'remove_bg',
-              message: '正在抠除背景并锁定人物边缘...',
+              message: 'Isolating character silhouette on clean matte...',
             });
             workingImage = await isolateCharacterBackground(cfg, imageUrl, imageSize);
             await sendEvent({
               step: 0,
               totalSteps: mode === 'native-layered' ? 7 : 13,
               stage: 'clean_source',
-              message: '背景隔离完成',
+              message: 'Background isolation complete',
               cleanSourceUrl: workingImage,
             });
           }
@@ -343,6 +344,7 @@ export default {
               aspectRatio,
               precomputedLandmarks,
               precomputedHasTwinTails,
+              ...(headRoi?.imageUrl && headRoi?.roiBox ? { headRoi } : {}),
             },
             (ev) => {
               void sendEvent(ev as unknown as Record<string, unknown>);
@@ -359,7 +361,7 @@ export default {
         } catch (err: unknown) {
           await sendEvent({
             stage: 'error',
-            error: formatProviderError(err, 'AI 拆层管线执行失败。'),
+            error: formatProviderError(err, 'AI decomposition pipeline failed.'),
           });
         } finally {
           clearInterval(keepaliveTimer);
@@ -400,7 +402,7 @@ export default {
         aspectRatio,
       } = body;
       if (!sourceImageUrl || !role || !landmarks) {
-        return jsonResponse({ error: '缺少重绘部件所需参数。' }, 400);
+        return jsonResponse({ error: 'Missing required parameters for part redraw.' }, 400);
       }
 
       try {
@@ -415,7 +417,7 @@ export default {
         );
         return jsonResponse({ part });
       } catch (err: unknown) {
-        return jsonResponse({ error: formatProviderError(err, '单部件重绘失败。') }, 500);
+        return jsonResponse({ error: formatProviderError(err, 'Part redraw failed.') }, 500);
       }
     }
 

@@ -285,3 +285,26 @@ input[type="checkbox"].mx-check {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Stage Emotion Stickers & Props Micro-Animations */
+@keyframes mxStickerBob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes mxStickerPulse {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.13); }
+}
+@keyframes mxStickerTwinkle {
+  0%, 100% { transform: scale(0.95) rotate(-4deg); opacity: 0.9; }
+  50% { transform: scale(1.08) rotate(5deg); opacity: 1; }
+}
+.mx-sticker-bob {
+  animation: mxStickerBob 2.2s ease-in-out infinite;
+}
+.mx-sticker-pulse {
+  animation: mxStickerPulse 0.95s ease-in-out infinite;
+}
+.mx-sticker-twinkle {
+  animation: mxStickerTwinkle 1.85s ease-in-out infinite;
+}

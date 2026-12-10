@@ -1,30 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyTouchReactionToParams,
   buildHeadWarpCage,
+  computeAttachmentAnchors,
   convertLangCoreManifestToModel,
+  convertLobeHubManifestToModel,
   createBlinkDirector,
   createInitialWardrobeState,
   createPhysicsSolver,
+  createSoftPartsRig,
   DEFAULT_LANDMARKS,
   DEFAULT_RIG_PARAMS,
+  encodeLayeredPsd,
   evalBezierPath1D,
   evalCubicWarpDelta,
   evalHeadWarpCage,
+  evaluateAttendPointer,
   evaluateBlinkCurve,
   evaluateMotion,
+  evaluateOrganicBreath,
+  evaluateOrganicIdle,
+  evaluateSoftPartsDisplacement,
   EXPRESSION_PRESETS,
   inferRoleFromLangCoreId,
   mapCubismParamsToRig,
   MOTION_PRESETS,
   MultiPendulumChain,
   OneEuroFilter,
+  packBitsDecodeRow,
+  packBitsEncodeRow,
   resolveExpressionOverrides,
+  resolveLive2DPsdGroup,
+  resolveSoftPartsForModel,
   rotateIsotropic,
   SHOWREEL_PRESETS,
   solveWardrobeParts,
   stepBlinkDirector,
   stepPhysicsSolver,
+  stepSoftPartsRig,
+  touchSoftCheekDown,
+  touchSoftCheekMove,
+  touchSoftCheekUp,
   triggerBounceImpulse,
   triggerHeadPatImpulse,
   triggerManualBlink,
@@ -279,4 +296,229 @@ test('16 expression presets, intensity scaling, 12 motions, and head-pat physics
   triggerHeadPatImpulse(solver.state, 0.8);
   stepPhysicsSolver(solver, DEFAULT_RIG_PARAMS, 0.016, true);
   assert.ok(Number.isFinite(solver.state.bounce.offsetY));
+});
+
+test('LobeHub manifest.json converter preserves 2K bounds, hair tips, 5 mouth patches, and eye stencil', () => {
+  const assets = new Map([
+    ['eye_l_sclera.png', { url: 'blob:sclera', width: 90, height: 60 }],
+    ['eye_l_iris.png', { url: 'blob:iris', width: 64, height: 64 }],
+    ['twintail_l_low.png', { url: 'blob:tip', width: 420, height: 900 }],
+    ['mouth_a.png', { url: 'blob:ma', width: 140, height: 110 }],
+  ]);
+  const model = convertLobeHubManifestToModel(
+    {
+      format: 'lobehub-live2d-studio/parts@1',
+      canvas: { width: 1664, height: 2432 },
+      layout: {
+        axisX: 855,
+        neckY: 840,
+        face: { x: 612, y: 382, w: 486, h: 458 },
+        eyeL: { x: 656, y: 575, w: 137, h: 94 },
+        eyeR: { x: 917, y: 582, w: 136, h: 93 },
+        mouth: { x: 813, y: 764, w: 77, h: 23 },
+      },
+      parts: [
+        { id: 'twintail_l_low', file: 'twintail_l_low.png', x: 51, y: 522, z: 2, name: 'Left Tip', group: 'hair' },
+        { id: 'eye_l_sclera', file: 'eye_l_sclera.png', x: 674, y: 597, z: 9, name: 'Left Eyeball', group: 'face' },
+        { id: 'eye_l_iris', file: 'eye_l_iris.png', x: 702, y: 589, z: 9.1, name: 'Left Iris', group: 'face' },
+        { id: 'mouth_a', file: 'mouth_a.png', x: 764, y: 710, z: 10, name: 'Mouth Ah', group: 'face' },
+      ],
+    },
+    assets,
+    'NanoBananaSample'
+  );
+  assert.equal(model.width, 1664);
+  assert.equal(model.height, 2432);
+  assert.equal(model.parts.find((p) => p.id === 'twintail_l_low')?.role, 'twin_tail_l_low');
+  assert.equal(model.parts.find((p) => p.id === 'mouth_a')?.role, 'mouth_a');
+  assert.equal(model.parts.find((p) => p.id === 'eye_l_iris')?.clipBy, 'eye_l_sclera');
+});
+
+test('P3 SoftParts: cross-layer cheek pinch anti-fold, escalating reactions, ear twitch, and attachment anchors', () => {
+  // Auto-synthesized cheeks for any user upload lacking explicit softParts
+  const autoDefs = resolveSoftPartsForModel({ landmarks: DEFAULT_LANDMARKS });
+  assert.equal(autoDefs.length, 2);
+  assert.equal(autoDefs[0].kind, 'cheek');
+
+  // Add an ear part to verify periodic twitching + deterministic replay
+  const rig = createSoftPartsRig(
+    [
+      ...autoDefs,
+      {
+        id: 'test_ear_l',
+        kind: 'ear',
+        root: { x: 0.36, y: 0.16 },
+        tip: { x: 0.3, y: 0.08 },
+        width: [0.04, 0.03],
+        twitchDeg: 8,
+        twitchEverySec: [1.2, 1.8],
+      },
+    ],
+    DEFAULT_LANDMARKS,
+    42
+  );
+
+  // Grab left cheek and pull aggressively outward -> must clamp below anti-fold safeMaxDisp
+  const lc = DEFAULT_LANDMARKS.leftCheek;
+  const hit1 = touchSoftCheekDown(rig, lc.x, lc.y, DEFAULT_LANDMARKS);
+  assert.equal(hit1.grabbed, true);
+  assert.equal(hit1.reactionMood, 'shy');
+
+  touchSoftCheekMove(rig, lc.x - 0.5, lc.y + 0.3, DEFAULT_LANDMARKS);
+  for (let i = 0; i < 45; i++) {
+    stepSoftPartsRig(rig, DEFAULT_RIG_PARAMS, 0.02, 1.0);
+  }
+  const cheek = rig.cheeks[0];
+  assert.ok(Math.abs(cheek.dx) > 0.002, 'Pulled cheek should displace visibly');
+  assert.ok(Math.abs(cheek.dx) <= cheek.safeMaxDisp + 1e-6, 'Anti-fold cap must never be exceeded');
+
+  // Cross-layer uniformity: head_base and front_hair receive identical displacement at the cheek coordinate,
+  // while eye_l_sclera stays protected (0 displacement)
+  const dHead: [number, number] = [0, 0];
+  const dHair: [number, number] = [0, 0];
+  const dEye: [number, number] = [0, 0];
+  evaluateSoftPartsDisplacement(rig, 'head_base', lc.x, lc.y, DEFAULT_LANDMARKS, 0.67, dHead);
+  evaluateSoftPartsDisplacement(rig, 'front_hair', lc.x, lc.y, DEFAULT_LANDMARKS, 0.67, dHair);
+  evaluateSoftPartsDisplacement(rig, 'eye_l_sclera', lc.x, lc.y, DEFAULT_LANDMARKS, 0.67, dEye);
+  assert.ok(Math.abs(dHead[0] - dHair[0]) < 1e-6 && Math.abs(dHead[1] - dHair[1]) < 1e-6);
+  assert.equal(dEye[0], 0);
+  assert.equal(dEye[1], 0);
+
+  // Holding >= 0.65s escalates from shy -> jitome
+  assert.equal(rig.reaction.mood, 'jito');
+  touchSoftCheekUp(rig);
+
+  // Rapid pokes up to 5 escalate to puffed cheeks!
+  for (let p = 0; p < 4; p++) {
+    touchSoftCheekDown(rig, lc.x, lc.y, DEFAULT_LANDMARKS);
+    touchSoftCheekUp(rig);
+    stepSoftPartsRig(rig, DEFAULT_RIG_PARAMS, 0.05, 1.0);
+  }
+  assert.equal(rig.reaction.mood, 'puffed');
+  for (let i = 0; i < 20; i++) {
+    stepSoftPartsRig(rig, DEFAULT_RIG_PARAMS, 0.03, 1.0);
+  }
+  const reactedParams = { ...DEFAULT_RIG_PARAMS };
+  const reactOut = applyTouchReactionToParams(rig, reactedParams, DEFAULT_LANDMARKS);
+  assert.equal(reactOut.activeMood, 'puffed');
+  assert.ok(reactedParams.cheekPuff > 0.5, 'Puffed reaction should puff cheeks');
+
+  // Advance time so ear twitch fires and displaces ear angle
+  let maxEarAngle = 0;
+  for (let i = 0; i < 250; i++) {
+    stepSoftPartsRig(rig, DEFAULT_RIG_PARAMS, 0.02, 1.0);
+    maxEarAngle = Math.max(maxEarAngle, Math.abs(rig.ears[0].angleRad));
+  }
+  assert.ok(maxEarAngle > 0.015, 'Periodic ear twitch should fire organically');
+
+  // Attachment anchors stay finite and tilt cleanly with head roll
+  const solver = createPhysicsSolver();
+  const anchors = computeAttachmentAnchors(
+    { landmarks: DEFAULT_LANDMARKS, width: 1664, height: 2496 },
+    { ...DEFAULT_RIG_PARAMS, angleX: 12, angleZ: 15 },
+    solver.state
+  );
+  assert.ok(Number.isFinite(anchors.head_top.x) && Number.isFinite(anchors.head_top.y));
+  assert.ok(anchors.head_top.rotationRad > 0.1, 'Anchor rotation should follow positive head roll');
+  assert.ok(anchors.eyes.scale > 0.1);
+});
+
+test('P3 Attend cursor follow soft-caps head yaw and organic value-noise breath stays bounded', () => {
+  const extreme = evaluateAttendPointer(2.5, 0, 2.0, 2.5);
+  assert.ok(Math.abs(extreme.angleX) <= 14.6, `Attend yaw should soft-cap near 14.5 deg, got ${extreme.angleX}`);
+  assert.ok(Math.abs(extreme.eyeBallX) >= 0.75, 'Eyes should still lead decisively');
+  assert.ok(extreme.browLift > 0.05);
+
+  for (let t = 0; t < 20; t += 0.13) {
+    const b = evaluateOrganicBreath(t);
+    assert.ok(b >= 0 && b <= 1, `Breath out of [0,1]: ${b}`);
+    const idle = evaluateOrganicIdle(t);
+    assert.ok(Math.abs(idle.angleX ?? 0) <= 10 && Math.abs(idle.angleY ?? 0) <= 6);
+  }
+});
+
+test('P4 Layered PSD Writer: PackBits RLE round-trip, valid 8BPS binary structure, Live2D folders & Unicode names', () => {
+  // 1. PackBits RLE round-trip across runs, literals & >128-byte runs
+  const row = new Uint8Array(300);
+  row.fill(255, 0, 150);
+  for (let i = 150; i < 210; i++) row[i] = (i * 17) & 0xff;
+  row.fill(42, 210, 300);
+  const enc = packBitsEncodeRow(row);
+  assert.ok(enc.length < row.length, 'RLE should compress repeated runs');
+  const dec = packBitsDecodeRow(enc, row.length);
+  assert.deepEqual(dec, row);
+
+  // 2. Live2D group resolution
+  assert.equal(resolveLive2DPsdGroup('back_hair'), '01_BackHair');
+  assert.equal(resolveLive2DPsdGroup('eye_l_pupil'), '05_Eyes');
+  assert.equal(resolveLive2DPsdGroup('mouth_a'), '04_Mouth');
+  assert.equal(resolveLive2DPsdGroup('front_hair'), '07_FrontHair_Props');
+
+  // 3. Full PSD binary structural verification
+  const red = new Uint8ClampedArray(4 * 4 * 4);
+  for (let i = 0; i < 16; i++) {
+    red[i * 4] = 240;
+    red[i * 4 + 1] = 80;
+    red[i * 4 + 2] = 120;
+    red[i * 4 + 3] = 255;
+  }
+  const cyan = new Uint8ClampedArray(2 * 2 * 4);
+  for (let i = 0; i < 4; i++) {
+    cyan[i * 4] = 60;
+    cyan[i * 4 + 1] = 220;
+    cyan[i * 4 + 2] = 230;
+    cyan[i * 4 + 3] = 200;
+  }
+
+  const psd = encodeLayeredPsd({
+    width: 16,
+    height: 16,
+    layers: [
+      {
+        name: 'Face Base 素脸',
+        group: '03_Face_Base',
+        left: 2,
+        top: 3,
+        width: 4,
+        height: 4,
+        rgba: red,
+        opacity: 1,
+        visible: true,
+      },
+      {
+        name: 'Left Iris',
+        group: '05_Eyes',
+        left: 5,
+        top: 5,
+        width: 2,
+        height: 2,
+        rgba: cyan,
+        opacity: 0.8,
+        visible: true,
+      },
+    ],
+  });
+
+  const dv = new DataView(psd.buffer, psd.byteOffset, psd.byteLength);
+  const magic = String.fromCharCode(psd[0], psd[1], psd[2], psd[3]);
+  assert.equal(magic, '8BPS');
+  assert.equal(dv.getUint16(4, false), 1, 'PSD version must be 1');
+  assert.equal(dv.getUint16(12, false), 4, 'Must have 4 channels (RGBA)');
+  assert.equal(dv.getUint32(14, false), 16, 'Height must be 16');
+  assert.equal(dv.getUint32(18, false), 16, 'Width must be 16');
+  assert.equal(dv.getUint16(22, false), 8, '8-bit depth');
+  assert.equal(dv.getUint16(24, false), 3, 'RGB color mode');
+
+  // Skip ColorMode(4) + ImageResources(4) => Layer&Mask starts at byte 34
+  const layerMaskLen = dv.getUint32(34, false);
+  const layerInfoLen = dv.getUint32(38, false);
+  const signedLayerCount = dv.getInt16(42, false);
+  // 2 raster layers + 2 folders * 2 dividers = 6 records -> signed -6
+  assert.equal(signedLayerCount, -6);
+  assert.ok(layerInfoLen > 0 && layerMaskLen >= layerInfoLen + 8);
+
+  // Verify Image Data section begins right after Layer & Mask section with PackBits compression = 1
+  const imgDataOffset = 38 + layerMaskLen;
+  assert.equal(dv.getUint16(imgDataOffset, false), 1, 'Composite image data should use PackBits RLE');
+  assert.ok(psd.byteLength > imgDataOffset + 2 + 4 * 16 * 2);
 });

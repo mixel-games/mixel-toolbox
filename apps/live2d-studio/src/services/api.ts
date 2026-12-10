@@ -136,9 +136,9 @@ export interface StoredApiProfiles {
 }
 
 export const OPENROUTER_IMAGE_MODELS = [
-  { id: 'google/gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image (Recommended · Fast)' },
+  { id: 'google/gemini-nano-banana-3', label: 'Nano Banana 3 (Flagship · Recommended)' },
+  { id: 'google/gemini-2.5-flash-image', label: 'Gemini 2.5 Flash Image (Fast)' },
   { id: 'google/gemini-3-pro-image-preview', label: 'Gemini 3 Pro Image (High Detail)' },
-  { id: 'google/gemini-2.5-flash-image-preview', label: 'Gemini 2.5 Flash Image Preview' },
 ];
 
 export const OPENROUTER_VISION_MODELS = [
@@ -522,6 +522,7 @@ export async function decomposeCharacterStreamApi(
     aspectRatio?: string;
     precomputedLandmarks?: AvatarLandmarks;
     precomputedHasTwinTails?: boolean;
+    headRoi?: { imageUrl: string; roiBox: RectNorm };
   },
   onEvent: (
     ev: DecomposeProgressEvent & {

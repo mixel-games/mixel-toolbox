@@ -20,6 +20,7 @@ import {
   Wind,
 } from 'lucide-react';
 import {
+  DEFAULT_RIG_PARAMS,
   EXPRESSION_PRESETS,
   MOTION_PRESETS,
   SHOWREEL_PRESETS,
@@ -93,15 +94,23 @@ const LIGHTING_OPTIONS: Array<{ id: StageLighting; swatch: string }> = [
 const SliderRow: React.FC<{
   label: string;
   value: number;
+  defaultValue?: number;
   min: number;
   max: number;
   step?: number;
   unit?: string;
+  resetHint?: string;
   onChange: (v: number) => void;
-}> = ({ label, value, min, max, step = 0.01, unit = '', onChange }) => (
-  <div className="space-y-1.5">
+}> = ({ label, value, defaultValue = 0, min, max, step = 0.01, unit = '', resetHint, onChange }) => (
+  <div
+    className="space-y-1.5 select-none"
+    title={resetHint}
+    onDoubleClick={() => onChange(defaultValue)}
+  >
     <div className="flex items-center justify-between text-[11px]">
-      <span className="text-[var(--mx-text-muted)]">{label}</span>
+      <span className="text-[var(--mx-text-muted)] cursor-pointer hover:text-[var(--mx-text)] transition-colors">
+        {label}
+      </span>
       <span className="font-mono-num font-semibold text-[var(--mx-text)]">
         {value.toFixed(step >= 0.5 ? 1 : 2)}
         {unit}
@@ -114,6 +123,10 @@ const SliderRow: React.FC<{
       step={step}
       value={value}
       onChange={(e) => onChange(parseFloat(e.target.value))}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onChange(defaultValue);
+      }}
       className="w-full mx-range cursor-pointer"
     />
   </div>
@@ -437,54 +450,55 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         {/* TAB 2: FINE PARAMETERS (SCULPT) */}
         {activeTab === 'params' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">
                 {t.paramGroupHead}
               </div>
               <button
                 type="button"
                 onClick={onResetParams}
-                className="inline-flex items-center gap-1 text-[10.5px] text-[var(--mx-champagne)] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[10.5px] text-[var(--mx-champagne)] hover:underline cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3 h-3" />
                 {t.resetAll}
               </button>
             </div>
+            <div className="text-[10px] text-[var(--mx-text-faint)] -mt-2.5">{t.doubleClickResetHint}</div>
             <div className="space-y-2.5">
-              <SliderRow label={t.paramAngleX} value={params.angleX} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleX', v)} />
-              <SliderRow label={t.paramAngleY} value={params.angleY} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleY', v)} />
-              <SliderRow label={t.paramAngleZ} value={params.angleZ} min={-30} max={30} step={0.5} unit="°" onChange={(v) => onParamChange('angleZ', v)} />
+              <SliderRow label={t.paramAngleX} value={params.angleX} defaultValue={DEFAULT_RIG_PARAMS.angleX} min={-30} max={30} step={0.5} unit="°" resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('angleX', v)} />
+              <SliderRow label={t.paramAngleY} value={params.angleY} defaultValue={DEFAULT_RIG_PARAMS.angleY} min={-30} max={30} step={0.5} unit="°" resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('angleY', v)} />
+              <SliderRow label={t.paramAngleZ} value={params.angleZ} defaultValue={DEFAULT_RIG_PARAMS.angleZ} min={-30} max={30} step={0.5} unit="°" resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('angleZ', v)} />
             </div>
 
             <div className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">{t.paramGroupEyes}</div>
-              <SliderRow label={t.paramEyeLOpen} value={params.eyeLOpen} min={0} max={1.25} onChange={(v) => onParamChange('eyeLOpen', v)} />
-              <SliderRow label={t.paramEyeROpen} value={params.eyeROpen} min={0} max={1.25} onChange={(v) => onParamChange('eyeROpen', v)} />
-              <SliderRow label={t.paramEyeLSmile} value={params.eyeLSmile} min={0} max={1} onChange={(v) => onParamChange('eyeLSmile', v)} />
-              <SliderRow label={t.paramEyeRSmile} value={params.eyeRSmile} min={0} max={1} onChange={(v) => onParamChange('eyeRSmile', v)} />
-              <SliderRow label={t.paramEyeBallX} value={params.eyeBallX} min={-1} max={1} onChange={(v) => onParamChange('eyeBallX', v)} />
-              <SliderRow label={t.paramEyeBallY} value={params.eyeBallY} min={-1} max={1} onChange={(v) => onParamChange('eyeBallY', v)} />
-              <SliderRow label={t.paramEyeStarry} value={params.eyeStarry} min={0} max={1} onChange={(v) => onParamChange('eyeStarry', v)} />
-              <SliderRow label={t.paramBrowY} value={params.browY} min={-1} max={1} onChange={(v) => onParamChange('browY', v)} />
+              <SliderRow label={t.paramEyeLOpen} value={params.eyeLOpen} defaultValue={DEFAULT_RIG_PARAMS.eyeLOpen} min={0} max={1.25} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeLOpen', v)} />
+              <SliderRow label={t.paramEyeROpen} value={params.eyeROpen} defaultValue={DEFAULT_RIG_PARAMS.eyeROpen} min={0} max={1.25} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeROpen', v)} />
+              <SliderRow label={t.paramEyeLSmile} value={params.eyeLSmile} defaultValue={DEFAULT_RIG_PARAMS.eyeLSmile} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeLSmile', v)} />
+              <SliderRow label={t.paramEyeRSmile} value={params.eyeRSmile} defaultValue={DEFAULT_RIG_PARAMS.eyeRSmile} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeRSmile', v)} />
+              <SliderRow label={t.paramEyeBallX} value={params.eyeBallX} defaultValue={DEFAULT_RIG_PARAMS.eyeBallX} min={-1} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeBallX', v)} />
+              <SliderRow label={t.paramEyeBallY} value={params.eyeBallY} defaultValue={DEFAULT_RIG_PARAMS.eyeBallY} min={-1} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeBallY', v)} />
+              <SliderRow label={t.paramEyeStarry} value={params.eyeStarry} defaultValue={DEFAULT_RIG_PARAMS.eyeStarry} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeStarry', v)} />
+              <SliderRow label={t.paramBrowY} value={params.browY} defaultValue={DEFAULT_RIG_PARAMS.browY} min={-1} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('browY', v)} />
             </div>
 
             <div className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">{t.paramGroupMouth}</div>
-              <SliderRow label={t.paramMouthOpenY} value={params.mouthOpenY} min={0} max={1} onChange={(v) => onParamChange('mouthOpenY', v)} />
-              <SliderRow label={t.paramMouthForm} value={params.mouthForm} min={-1} max={1} onChange={(v) => onParamChange('mouthForm', v)} />
-              <SliderRow label={t.paramMouthFunnel} value={params.mouthFunnel} min={0} max={1} onChange={(v) => onParamChange('mouthFunnel', v)} />
-              <SliderRow label={t.paramMouthPucker} value={params.mouthPucker} min={0} max={1} onChange={(v) => onParamChange('mouthPucker', v)} />
-              <SliderRow label={t.paramCheekPuff} value={params.cheekPuff} min={0} max={1} onChange={(v) => onParamChange('cheekPuff', v)} />
-              <SliderRow label={t.paramCheekBlush} value={params.cheekBlush} min={0} max={1} onChange={(v) => onParamChange('cheekBlush', v)} />
+              <SliderRow label={t.paramMouthOpenY} value={params.mouthOpenY} defaultValue={DEFAULT_RIG_PARAMS.mouthOpenY} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('mouthOpenY', v)} />
+              <SliderRow label={t.paramMouthForm} value={params.mouthForm} defaultValue={DEFAULT_RIG_PARAMS.mouthForm} min={-1} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('mouthForm', v)} />
+              <SliderRow label={t.paramMouthFunnel} value={params.mouthFunnel} defaultValue={DEFAULT_RIG_PARAMS.mouthFunnel} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('mouthFunnel', v)} />
+              <SliderRow label={t.paramMouthPucker} value={params.mouthPucker} defaultValue={DEFAULT_RIG_PARAMS.mouthPucker} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('mouthPucker', v)} />
+              <SliderRow label={t.paramCheekPuff} value={params.cheekPuff} defaultValue={DEFAULT_RIG_PARAMS.cheekPuff} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('cheekPuff', v)} />
+              <SliderRow label={t.paramCheekBlush} value={params.cheekBlush} defaultValue={DEFAULT_RIG_PARAMS.cheekBlush} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('cheekBlush', v)} />
             </div>
 
             <div className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--mx-text-muted)]">{t.paramGroupBody}</div>
-              <SliderRow label={t.paramBodyAngleX} value={params.bodyAngleX} min={-15} max={15} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleX', v)} />
-              <SliderRow label={t.paramBodyAngleY} value={params.bodyAngleY} min={-10} max={10} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleY', v)} />
-              <SliderRow label={t.paramBodyAngleZ} value={params.bodyAngleZ} min={-12} max={12} step={0.5} unit="°" onChange={(v) => onParamChange('bodyAngleZ', v)} />
-              <SliderRow label={t.paramArmL} value={params.armL} min={-1} max={1} onChange={(v) => onParamChange('armL', v)} />
-              <SliderRow label={t.paramArmR} value={params.armR} min={-1} max={1} onChange={(v) => onParamChange('armR', v)} />
+              <SliderRow label={t.paramBodyAngleX} value={params.bodyAngleX} defaultValue={DEFAULT_RIG_PARAMS.bodyAngleX} min={-15} max={15} step={0.5} unit="°" resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('bodyAngleX', v)} />
+              <SliderRow label={t.paramBodyAngleY} value={params.bodyAngleY} defaultValue={DEFAULT_RIG_PARAMS.bodyAngleY} min={-10} max={10} step={0.5} unit="°" resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('bodyAngleY', v)} />
+              <SliderRow label={t.paramBodyAngleZ} value={params.bodyAngleZ} defaultValue={DEFAULT_RIG_PARAMS.bodyAngleZ} min={-12} max={12} step={0.5} unit="°" resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('bodyAngleZ', v)} />
+              <SliderRow label={t.paramArmL} value={params.armL} defaultValue={DEFAULT_RIG_PARAMS.armL} min={-1} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('armL', v)} />
+              <SliderRow label={t.paramArmR} value={params.armR} defaultValue={DEFAULT_RIG_PARAMS.armR} min={-1} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('armR', v)} />
             </div>
           </div>
         )}
@@ -669,11 +683,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </section>
 
             <section className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
-              <SliderRow label={t.physicsStrength} value={params.physicsStrength} min={0} max={2} onChange={(v) => onParamChange('physicsStrength', v)} />
-              <SliderRow label={t.hairPhysics} value={params.hairPhysics} min={0} max={1.5} onChange={(v) => onParamChange('hairPhysics', v)} />
-              <SliderRow label={t.eyeJellyIntensity} value={params.eyeJellyIntensity} min={0} max={2} onChange={(v) => onParamChange('eyeJellyIntensity', v)} />
-              <SliderRow label={t.bustPhysics} value={params.bustPhysics} min={0} max={1} onChange={(v) => onParamChange('bustPhysics', v)} />
-              <SliderRow label={t.ambientWind} value={params.wind} min={0} max={2} onChange={(v) => onParamChange('wind', v)} />
+              <SliderRow label={t.physicsStrength} value={params.physicsStrength} defaultValue={DEFAULT_RIG_PARAMS.physicsStrength} min={0} max={2} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('physicsStrength', v)} />
+              <SliderRow label={t.hairPhysics} value={params.hairPhysics} defaultValue={DEFAULT_RIG_PARAMS.hairPhysics} min={0} max={1.5} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('hairPhysics', v)} />
+              <SliderRow label={t.eyeJellyIntensity} value={params.eyeJellyIntensity} defaultValue={DEFAULT_RIG_PARAMS.eyeJellyIntensity} min={0} max={2} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeJellyIntensity', v)} />
+              <SliderRow label={t.bustPhysics} value={params.bustPhysics} defaultValue={DEFAULT_RIG_PARAMS.bustPhysics} min={0} max={1} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('bustPhysics', v)} />
+              <SliderRow label={t.ambientWind} value={params.wind} defaultValue={DEFAULT_RIG_PARAMS.wind} min={0} max={2} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('wind', v)} />
             </section>
           </div>
         )}

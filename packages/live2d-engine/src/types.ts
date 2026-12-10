@@ -11,10 +11,13 @@
 export type PartRole =
   | 'back_hair'
   | 'back_hair_mid'
+  | 'back_hair_low'
   | 'wing_back'
   | 'skirt_back'
   | 'twin_tail_l'
+  | 'twin_tail_l_low'
   | 'twin_tail_r'
+  | 'twin_tail_r_low'
   | 'body'
   | 'neck'
   | 'neck_shadow'
@@ -58,6 +61,10 @@ export type PartRole =
   | 'brow_r'
   | 'mouth'
   | 'mouth_open'
+  | 'mouth_a'
+  | 'mouth_i'
+  | 'mouth_o'
+  | 'mouth_smile'
   | 'mouth_cavity'
   | 'mouth_tongue'
   | 'mouth_teeth'
@@ -275,6 +282,104 @@ export interface Pseudo3DLayer {
   opacity?: number;
 }
 
+export type SoftPartKind = 'cheek' | 'ear' | 'mass';
+
+export interface SoftCheekPart {
+  id: string;
+  kind: 'cheek';
+  /** Normalized canvas center [0..1] */
+  center: Point2D;
+  /** Normalized canvas ellipse radii */
+  radius: { rx: number; ry: number };
+  /** Fraction of radii at full weight (default 0.38) */
+  core?: number;
+  /** Soft pull reach in normalized canvas units */
+  reach?: number;
+  /** Fraction of reach allowed inward toward face midline (default 0.42) */
+  inward?: number;
+  /** Press dent strength 0..1 (default 0.46) */
+  press?: number;
+  /** Press inward squish 0..1 (default 0.48) */
+  squish?: number;
+  /** Spring frequency Hz (default 5.4) */
+  hz?: number;
+  /** Spring damping ratio (default 0.28) */
+  damp?: number;
+  /** Optional upper Y cutoff to keep eyes undisturbed */
+  cutTopY?: number;
+  /** Optional midline X cutoff to keep nose/mouth clean */
+  cutInnerX?: number;
+}
+
+export interface SoftEarPart {
+  id: string;
+  kind: 'ear';
+  /** Root pivot on head in normalized canvas coords */
+  root: Point2D;
+  /** Tip point in normalized canvas coords */
+  tip: Point2D;
+  /** Half-width at [root, tip] in normalized canvas units */
+  width: [number, number];
+  /** Soft feather beyond width (share of width[0], default 0.4) */
+  feather?: number;
+  /** Fraction along spine over which weight ramps to 1 (default 0.72) */
+  bend?: number;
+  hz?: number;
+  damp?: number;
+  /** Head acceleration drive gain (default 3.8) */
+  drive?: number;
+  /** Max swing angle in degrees (default 11) */
+  maxAngleDeg?: number;
+  /** Occasional twitch peak in degrees (default 6.5) */
+  twitchDeg?: number;
+  /** [minSec, maxSec] between organic twitches (default [4.5, 9.5]) */
+  twitchEverySec?: [number, number];
+}
+
+export interface SoftMassPart {
+  id: string;
+  kind: 'mass';
+  center: Point2D;
+  radius: { rx: number; ry: number };
+  maxDisp?: number;
+  hz?: number;
+  damp?: number;
+  breathDrive?: number;
+  talkDrive?: number;
+}
+
+export type SoftPartDef = SoftCheekPart | SoftEarPart | SoftMassPart;
+
+export type AttachmentAnchorName =
+  | 'head_top'
+  | 'temple_l'
+  | 'temple_r'
+  | 'cheek_l'
+  | 'cheek_r'
+  | 'eyes'
+  | 'brow_center';
+
+export interface AttachmentAnchor {
+  /** Normalized canvas X [0..1] after live deformation */
+  x: number;
+  /** Normalized canvas Y [0..1] after live deformation */
+  y: number;
+  /** Clockwise rotation in radians */
+  rotationRad: number;
+  /** Live face-width scale reference (normalized canvas width) */
+  scale: number;
+}
+
+export type StageStickerId =
+  | 'sweat'
+  | 'anger'
+  | 'sparkle'
+  | 'hearts'
+  | 'question'
+  | 'blush_lines'
+  | 'cat_ears'
+  | 'shades';
+
 export interface AvatarModel {
   id: string;
   name: string;
@@ -291,6 +396,8 @@ export interface AvatarModel {
   animePasses?: AnimeShaderPasses;
   wardrobe?: WardrobeConfig;
   pseudo3DBackdrop?: Pseudo3DLayer[];
+  /** Optional P3 cross-layer soft-body parts (cheeks, animal ears/ribbons, soft mass) */
+  softParts?: SoftPartDef[];
 }
 
 export type ExpressionId =

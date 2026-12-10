@@ -16,6 +16,7 @@ import {
   type RigParams,
   type TrackingTelemetry,
 } from '@mixel/live2d-engine';
+import { VowelFormantAnalyzer, type LipSyncVowelFrame } from './vowelFormant';
 
 interface CalibrationOffsets {
   yaw: number;
@@ -358,7 +359,10 @@ export class AudioLipSyncAnalyzer {
   private ctx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
   private stream: MediaStream | null = null;
-  private data: Uint8Array<ArrayBuffer> | null = null;
+  private timeData: Uint8Array<ArrayBuffer> | null = null;
+  private freqDbData: Float32Array<ArrayBuffer> | null = null;
+  private powerBuf: Float32Array | null = null;
+  private formant = new VowelFormantAnalyzer();
   private smoothVol = 0;
 
   public async start(): Promise<void> {
@@ -367,9 +371,13 @@ export class AudioLipSyncAnalyzer {
     this.ctx = new AudioContext();
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser();
-    this.analyser.fftSize = 256;
+    this.analyser.fftSize = 1024;
+    this.analyser.smoothingTimeConstant = 0.45;
     src.connect(this.analyser);
-    this.data = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
+    this.timeData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
+    this.freqDbData = new Float32Array(new ArrayBuffer(this.analyser.frequencyBinCount * 4));
+    this.powerBuf = new Float32Array(this.analyser.frequencyBinCount);
+    this.formant.reset();
   }
 
   public stop(): void {
@@ -382,22 +390,47 @@ export class AudioLipSyncAnalyzer {
       this.ctx = null;
     }
     this.analyser = null;
-    this.data = null;
+    this.timeData = null;
+    this.freqDbData = null;
+    this.powerBuf = null;
+    this.formant.reset();
     this.smoothVol = 0;
   }
 
   public getMouthOpen(): number {
-    if (!this.analyser || !this.data) return 0;
-    this.analyser.getByteTimeDomainData(this.data);
+    if (!this.analyser || !this.timeData) return 0;
+    this.analyser.getByteTimeDomainData(this.timeData);
     let sum = 0;
-    for (let i = 0; i < this.data.length; i++) {
-      const n = (this.data[i] - 128) / 128;
+    for (let i = 0; i < this.timeData.length; i++) {
+      const n = (this.timeData[i] - 128) / 128;
       sum += n * n;
     }
-    const rms = Math.sqrt(sum / this.data.length);
-    const raw = clamp((rms - 0.018) * 6.5, 0, 1);
-    this.smoothVol += (raw - this.smoothVol) * 0.38;
+    const rms = Math.sqrt(sum / this.timeData.length);
+    const raw = clamp((rms - 0.016) * 6.8, 0, 1);
+    this.smoothVol += (raw - this.smoothVol) * 0.4;
     return this.smoothVol;
+  }
+
+  /** Full formant-driven 5-vowel lip-sync frame (auto-calibrated to the speaker's voice). */
+  public getLipSyncFrame(dtSec = 1 / 60): LipSyncVowelFrame {
+    const open = this.getMouthOpen();
+    if (!this.analyser || !this.ctx || !this.freqDbData || !this.powerBuf) {
+      return {
+        mouthOpenY: open,
+        mouthForm: 0,
+        mouthFunnel: 0,
+        mouthPucker: 0,
+        vowelCue: 0,
+        vowel: open > 0.12 ? 'A' : 'REST',
+      };
+    }
+    this.analyser.getFloatFrequencyData(this.freqDbData);
+    for (let i = 0; i < this.freqDbData.length; i++) {
+      const db = this.freqDbData[i];
+      this.powerBuf[i] = Number.isFinite(db) && db > -140 ? Math.pow(10, db / 10) : 0;
+    }
+    const binHz = this.ctx.sampleRate / this.analyser.fftSize;
+    return this.formant.pushPowerSpectrum(this.powerBuf, binHz, open, dtSec);
   }
 }
 
@@ -433,7 +466,7 @@ export function drawPrivacyPointCloud(
     ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
     ctx.font = '11px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Privacy Point-Cloud · 等待人脸进入视野', w / 2, h / 2);
+    ctx.fillText('Privacy Point-Cloud · Waiting for face...', w / 2, h / 2);
     return;
   }
 

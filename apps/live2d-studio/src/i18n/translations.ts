@@ -5,6 +5,7 @@ import type {
   MotionId,
   StageBackground,
   StageLighting,
+  StageStickerId,
   VowelId,
   WardrobeSlotId,
 } from '@mixel/live2d-engine';
@@ -96,6 +97,14 @@ export interface StudioStrings {
   directorLiveCue: string;
   directorExpressions: string;
   directorMotions: string;
+  directorProps: string;
+  stickers: Record<StageStickerId, string>;
+  clearStickers: string;
+  cheekReactionLabels: {
+    shy: string;
+    jito: string;
+    puffed: string;
+  };
   cameraPresets: Record<CameraPresetId, string>;
   lightingLabel: string;
   lightingPresets: Record<StageLighting, string>;
@@ -213,6 +222,10 @@ export interface StudioStrings {
   downloadLayerPng: string;
   hideLayer: string;
   showLayer: string;
+  soloLayer: string;
+  exitSolo: string;
+  layerOpacity: string;
+  doubleClickResetHint: string;
   alignmentWarningPrefix: string;
 
   // Builtin Models
@@ -276,6 +289,14 @@ export interface StudioStrings {
   exportMixelTitle: string;
   exportMixelDesc: string;
   exportAction: string;
+  exportPsdTitle: string;
+  exportPsdDesc: string;
+  exportPsdBadge: string;
+  exportShareTitle: string;
+  exportShareDesc: string;
+  exportNotice: string;
+  shareCardBtn: string;
+  toastShareCopied: string;
   exportH5Title: string;
   exportH5Desc: string;
   exportH5Badge: string;
@@ -389,12 +410,29 @@ const EN: StudioStrings = {
   directorFrameTooltip: 'Toggle cinema framing guides (F)',
   micQuickTooltip: 'Toggle live microphone lip-sync',
   toggleInspectorTooltip: 'Toggle inspector panel',
-  stageHint: 'Drag: Look · Click head: Pat · Click body: Hop · Wheel: Zoom',
+  stageHint: 'Pinch cheeks: Pull · Click head: Pat · Drag stage: Look · Wheel: Zoom',
   directorShowreels: 'Showreels',
   directorStopReel: 'Stop',
   directorLiveCue: 'Live Cue',
   directorExpressions: 'Mood',
   directorMotions: 'Action',
+  directorProps: 'Props',
+  stickers: {
+    sweat: 'Sweat Drop',
+    anger: 'Anger Vein',
+    sparkle: 'Sparkles',
+    hearts: 'Hearts',
+    question: 'Question',
+    blush_lines: 'Blush ///',
+    cat_ears: 'Cat Ears',
+    shades: 'Cyber Shades',
+  },
+  clearStickers: 'Clear',
+  cheekReactionLabels: {
+    shy: 'Squishy · Shy',
+    jito: 'Squishy · Jitome',
+    puffed: 'Poked Too Much · Puffed!',
+  },
   cameraPresets: {
     full: 'Full',
     bust: 'Bust',
@@ -590,12 +628,16 @@ const EN: StudioStrings = {
   downloadLayerPng: 'Download layer PNG',
   hideLayer: 'Hide layer',
   showLayer: 'Show layer',
+  soloLayer: 'Solo layer',
+  exitSolo: 'Exit Solo',
+  layerOpacity: 'Opacity',
+  doubleClickResetHint: 'Double-click any slider to reset',
   alignmentWarningPrefix: 'Alignment drift',
 
   builtinModels: {
     'preset-mixel-chan': {
-      name: 'Mixel-Chan',
-      subtitle: '26-layer MIT flagship · Curtain Blink / Jelly Eyes / Brow-Thru',
+      name: 'Mixel-Chan 2.0',
+      subtitle: '34-layer 2K Lossless · 4K Eyes / 5 Vowel Mouths / Split Hair Tips / Starry Eyes',
     },
     'preset-serena-lite': {
       name: 'Serena Lite',
@@ -614,7 +656,7 @@ const EN: StudioStrings = {
   vaultDeleteTitle: 'Delete',
   vaultImportSection: 'Import Rig Package (Multi-Format)',
   vaultImportBtn: 'Choose .mixel2d.zip / rig.json / Community Archive',
-  vaultImportNote: 'Auto-detects Mixel .mixel2d.zip, LangCore rig.json, and KomaRig bundles — parsed 100% locally.',
+  vaultImportNote: 'Auto-detects Mixel .mixel2d.zip, LobeHub manifest.json, LangCore rig.json, and KomaRig bundles — parsed 100% locally.',
 
   creatorTitle: 'Mixel Live2D Character Forge',
   creatorSubtitle: 'Turn a single illustration or prompt into an animated WebGL2 rig with curtain blink & Physics3',
@@ -675,6 +717,14 @@ const EN: StudioStrings = {
   exportMixelTitle: 'Export Official Mixel Bundle (.mixel2d.zip)',
   exportMixelDesc: 'Includes rig.model.json (v1), all layered WebP/PNG parts, and blink/physics metadata ready for games or remixing.',
   exportAction: 'Export',
+  exportPsdTitle: 'Layered PSD for Live2D / Photoshop (.psd)',
+  exportPsdDesc: 'PackBits RLE layered PSD organized in Cubism-ready folders (BackHair, Body, Face, Mouth, Eyes, Brows, FrontHair) with 1:1 pixel coordinates.',
+  exportPsdBadge: 'PSD · Cubism Ready',
+  exportShareTitle: 'Zero-Login Interactive Share Page',
+  exportShareDesc: 'Share a playable link where friends can pinch cheeks, trigger reactions, and try Cat Ears in the browser.',
+  exportNotice: 'Zero-Cubism MIT WebGL2 Engine · Not affiliated with Live2D Inc.',
+  shareCardBtn: 'Share Card',
+  toastShareCopied: 'Interactive share link copied to clipboard',
   exportH5Title: 'Mixel H5 Starter Pack',
   exportH5Desc: 'Self-contained HTML5 interactive package ready to upload directly to Mixel.',
   exportH5Badge: 'ZIP · Zero CDN',
@@ -815,12 +865,29 @@ const ZH_CN: StudioStrings = {
   directorFrameTooltip: '切换电影取景构图框 (F)',
   micQuickTooltip: '一键开启/关闭麦克风实时口型',
   toggleInspectorTooltip: '折叠/展开右侧控制台',
-  stageHint: '拖拽：视线跟随 · 点头部：摸头杀 · 点身体：轻跳 · 滚轮：缩放',
+  stageHint: '捏脸颊：弹性拉扯 · 点头顶：摸头杀 · 拖拽：视线跟随 · 滚轮：缩放',
   directorShowreels: '剧目连招',
   directorStopReel: '停止',
   directorLiveCue: '实时剧目',
   directorExpressions: '表情',
   directorMotions: '动作',
+  directorProps: '贴纸配饰',
+  stickers: {
+    sweat: '汗滴',
+    anger: '井字怒',
+    sparkle: '星芒',
+    hearts: '爱心',
+    question: '问号',
+    blush_lines: '红晕斜线',
+    cat_ears: '会动猫耳',
+    shades: '赛博墨镜',
+  },
+  clearStickers: '清空',
+  cheekReactionLabels: {
+    shy: '捏脸 · 害羞',
+    jito: '捏脸 · 半眯眼盯',
+    puffed: '戳太多次 · 鼓脸抗议!',
+  },
   cameraPresets: {
     full: '全身',
     bust: '半身',
@@ -1016,12 +1083,16 @@ const ZH_CN: StudioStrings = {
   downloadLayerPng: '下载单层 PNG',
   hideLayer: '隐藏图层',
   showLayer: '显示图层',
+  soloLayer: '独显此层 (Solo)',
+  exitSolo: '退出独显',
+  layerOpacity: '不透明度',
+  doubleClickResetHint: '双击任意滑块可快速复位',
   alignmentWarningPrefix: '对齐偏差',
 
   builtinModels: {
     'preset-mixel-chan': {
-      name: 'Mixel-Chan · 米可酱',
-      subtitle: '26 层官方开源看板娘 · 帘幕眨眼 / 果冻眼 / 透眉 / 刘海投影',
+      name: 'Mixel-Chan 2.0 · 米可酱',
+      subtitle: '34 层 2K 无损旗舰 · 4K 宝石眼 / 5 元音嘴型 / 双段发梢 / 手绘星芒眼',
     },
     'preset-serena-lite': {
       name: 'Serena Lite · 塞蕾娜',
@@ -1040,7 +1111,7 @@ const ZH_CN: StudioStrings = {
   vaultDeleteTitle: '删除',
   vaultImportSection: '导入模型包（兼容多格式）',
   vaultImportBtn: '选择 .mixel2d.zip / rig.json / 社区兼容归档',
-  vaultImportNote: '自动识别 Mixel 官方 .mixel2d.zip、LangCore rig.json 与旧版开源归档，100% 本地解析。',
+  vaultImportNote: '自动识别 Mixel .mixel2d.zip、LobeHub manifest.json、LangCore rig.json 与 KomaRig 归档，100% 本地解析。',
 
   creatorTitle: 'Mixel Live2D 角色工坊',
   creatorSubtitle: '单张静态立绘或提示词，一键拆解为支持帘幕眨眼、果冻眼与 2.5D 物理的可动模型',
@@ -1101,6 +1172,14 @@ const ZH_CN: StudioStrings = {
   exportMixelTitle: '导出 Mixel 官方模型包（.mixel2d.zip）',
   exportMixelDesc: '包含 rig.model.json（v1 规范）、全部分层 WebP/PNG 与帘幕眨眼/物理参数，可直接用于游戏与二次编辑。',
   exportAction: '导出',
+  exportPsdTitle: 'Live2D / Photoshop 标准分层 PSD（.psd）',
+  exportPsdDesc: '自动按 Cubism 规范编组（后发/身体/素脸/嘴/眼/眉/前发），PackBits 压缩 + 1:1 像素对齐，可直接拖入 Live2D Cubism 或 PS 精修。',
+  exportPsdBadge: 'PSD · 专业分层',
+  exportShareTitle: '零登录可捏脸分享页',
+  exportShareDesc: '生成专属角色互动卡片链接，发给好友免登录即可捏脸、戴猫耳、测试表情。',
+  exportNotice: '零 Cubism SDK 开源 WebGL2 引擎 · 与 Live2D Inc. 无关联',
+  shareCardBtn: '分享角色页',
+  toastShareCopied: '互动角色分享链接已复制到剪贴板',
   exportH5Title: 'Mixel H5 互动模板',
   exportH5Desc: '独立纯净 HTML5 工程包，可直接上传 Mixel 游戏平台。',
   exportH5Badge: 'ZIP · 零 CDN',
@@ -1232,10 +1311,27 @@ const ZH_TW: StudioStrings = {
   directorFrameTooltip: '切換電影取景構圖框 (F)',
   micQuickTooltip: '一鍵開啟/關閉麥克風即時口型',
   toggleInspectorTooltip: '收合/展開右側控制台',
-  stageHint: '拖曳：視線跟隨 · 點頭部：摸頭互動 · 點身體：輕跳 · 滾輪：縮放',
+  stageHint: '捏臉頰：彈性拉扯 · 點頭頂：摸頭互動 · 拖曳：視線跟隨 · 滾輪：縮放',
   directorShowreels: '劇目連招',
   directorLiveCue: '即時劇目',
   directorMotions: '動作',
+  directorProps: '貼紙配飾',
+  stickers: {
+    sweat: '汗滴',
+    anger: '井字怒',
+    sparkle: '星芒',
+    hearts: '愛心',
+    question: '問號',
+    blush_lines: '紅暈斜線',
+    cat_ears: '會動貓耳',
+    shades: '賽博墨鏡',
+  },
+  clearStickers: '清空',
+  cheekReactionLabels: {
+    shy: '捏臉 · 害羞',
+    jito: '捏臉 · 半瞇眼盯',
+    puffed: '戳太多次 · 鼓臉抗議!',
+  },
   cameraPresets: { full: '全身', bust: '半身', closeup: '特寫' },
   lightingLabel: '攝影棚燈光氛圍',
   lightingPresets: {
@@ -1396,11 +1492,15 @@ const ZH_TW: StudioStrings = {
   downloadLayerPng: '下載單層 PNG',
   hideLayer: '隱藏圖層',
   showLayer: '顯示圖層',
+  soloLayer: '獨顯此層 (Solo)',
+  exitSolo: '退出獨顯',
+  layerOpacity: '不透明度',
+  doubleClickResetHint: '雙擊任意滑桿可快速重設',
   alignmentWarningPrefix: '對齊偏差',
   builtinModels: {
     'preset-mixel-chan': {
-      name: 'Mixel-Chan · 米可醬',
-      subtitle: '26 層官方開源看板娘 · 簾幕眨眼 / 果凍眼 / 透眉 / 瀏海投影',
+      name: 'Mixel-Chan 2.0 · 米可醬',
+      subtitle: '34 層 2K 無損旗艦 · 4K 寶石眼 / 5 母音嘴型 / 雙段髮梢 / 手繪星芒眼',
     },
     'preset-serena-lite': {
       name: 'Serena Lite · 塞蕾娜',
@@ -1457,6 +1557,14 @@ const ZH_TW: StudioStrings = {
   exportMixelTitle: '匯出 Mixel 官方模型包（.mixel2d.zip）',
   exportMixelDesc: '包含 rig.model.json（v1 規範）、全部分層 WebP/PNG 與簾幕眨眼/物理參數，可直接用於遊戲與二次編輯。',
   exportAction: '匯出',
+  exportPsdTitle: 'Live2D / Photoshop 標準分層 PSD（.psd）',
+  exportPsdDesc: '自動依 Cubism 規範編組（後髮/身體/素臉/嘴/眼/眉/前髮），PackBits 壓縮 + 1:1 像素對齊，可直接拖入 Live2D Cubism 或 PS 精修。',
+  exportPsdBadge: 'PSD · 專業分層',
+  exportShareTitle: '零登入可捏臉分享頁',
+  exportShareDesc: '產生專屬角色互動卡片連結，分享給好友免登入即可捏臉、戴貓耳、試玩表情。',
+  exportNotice: '零 Cubism SDK 開源 WebGL2 引擎 · 與 Live2D Inc. 無關聯',
+  shareCardBtn: '分享角色頁',
+  toastShareCopied: '互動角色分享連結已複製到剪貼簿',
   exportH5Title: 'Mixel H5 互動範本',
   exportH5Desc: '獨立純淨 HTML5 專案包，可直接上傳 Mixel 遊戲平台。',
   exportPngTitle: '高畫質透明舞台截圖',
@@ -1585,12 +1693,29 @@ const JA: StudioStrings = {
   directorFrameTooltip: 'シネマ構図ガイド切替 (F)',
   micQuickTooltip: 'マイクリップシンク ON/OFF',
   toggleInspectorTooltip: 'インスペクター開閉',
-  stageHint: 'ドラッグ：視線追従 · 頭クリック：なでなで · 体クリック：ジャンプ · ホイール：ズーム',
+  stageHint: '頬つまみ：ぷにぷに伸縮 · 頭クリック：なでなで · ドラッグ：視線追従 · ホイール：ズーム',
   directorShowreels: '演出セット',
   directorStopReel: '停止',
   directorLiveCue: '上演中',
   directorExpressions: '表情',
   directorMotions: '動作',
+  directorProps: 'アクセ・漫符',
+  stickers: {
+    sweat: '焦り汗',
+    anger: '怒りマーク',
+    sparkle: 'キラキラ',
+    hearts: 'ハート',
+    question: 'ハテナ',
+    blush_lines: '照れ線 ///',
+    cat_ears: '動くネコミミ',
+    shades: 'サングラス',
+  },
+  clearStickers: '解除',
+  cheekReactionLabels: {
+    shy: 'ぷにぷに · 照れ',
+    jito: 'ぷにぷに · ジト目',
+    puffed: 'つつきすぎ · ぷくーっ！',
+  },
   cameraPresets: { full: '全身', bust: 'バスト', closeup: '顔アップ' },
   lightingLabel: 'スタジオ照明',
   lightingPresets: {
@@ -1758,12 +1883,16 @@ const JA: StudioStrings = {
   downloadLayerPng: '単体 PNG を保存',
   hideLayer: '非表示',
   showLayer: '表示',
+  soloLayer: '単独表示 (Solo)',
+  exitSolo: '単独解除',
+  layerOpacity: '不透明度',
+  doubleClickResetHint: 'スライダーをダブルクリックで初期化',
   alignmentWarningPrefix: '位置ずれ警告',
 
   builtinModels: {
     'preset-mixel-chan': {
-      name: 'Mixel-Chan · ミクセルちゃん',
-      subtitle: '26層 MIT 公式モデル · カーテン瞬き / ぷるん瞳 / 透け眉 / 前髪影',
+      name: 'Mixel-Chan 2.0 · ミクセルちゃん',
+      subtitle: '34層 2K ロスレス · 4K瞳 / 5母音口型 / 2段ツインテ物理 / 星芒アイ',
     },
     'preset-serena-lite': {
       name: 'Serena Lite · セレーナ',
@@ -1825,6 +1954,14 @@ const JA: StudioStrings = {
   exportMixelTitle: 'Mixel 公式パックを書き出し（.mixel2d.zip）',
   exportMixelDesc: 'rig.model.json (v1)、全レイヤー画像、物理・まばたき設定を同梱。ゲームや再編集に即利用可能。',
   exportAction: '書き出し',
+  exportPsdTitle: 'Live2D / Photoshop 用レイヤー PSD（.psd）',
+  exportPsdDesc: 'Cubism 対応フォルダ構成（後ろ髪・体・素体・口・目・眉・前髪）と 1:1 座標を保持した PackBits 圧縮 PSD を即座に書き出し。',
+  exportPsdBadge: 'PSD · Cubism対応',
+  exportShareTitle: 'ログイン不要の共有インタラクティブページ',
+  exportShareDesc: 'URL を共有するだけで、ブラウザ上から誰でも頬つまみ・ネコミミ・表情遊びが体験できます。',
+  exportNotice: '独自 MIT WebGL2 エンジン · Live2D Inc. とは提携していません',
+  shareCardBtn: 'キャラ共有',
+  toastShareCopied: 'インタラクティブ共有リンクをコピーしました',
   exportH5Title: 'Mixel H5 スターター',
   exportH5Desc: '外部 CDN なしの独立 HTML5 パッケージ。そのまま Mixel に公開できます。',
   exportH5Badge: 'ZIP · ゼロCDN',
@@ -1965,12 +2102,29 @@ const KO: StudioStrings = {
   directorFrameTooltip: '시네마 프레이밍 가이드 (F)',
   micQuickTooltip: '실시간 마이크 립싱크 켜기/끄기',
   toggleInspectorTooltip: '오른쪽 패널 접기/펼치기',
-  stageHint: '드래그: 시선 추적 · 머리 클릭: 쓰다듬기 · 몸 클릭: 점프 · 휠: 확대/축소',
+  stageHint: '볼 꼬집기: 쫀득 신축 · 머리 클릭: 쓰다듬기 · 드래그: 시선 추적 · 휠: 확대/축소',
   directorShowreels: '쇼릴 시퀀스',
   directorStopReel: '정지',
   directorLiveCue: '연출 중',
   directorExpressions: '표정',
   directorMotions: '동작',
+  directorProps: '스티커·소품',
+  stickers: {
+    sweat: '땀방울',
+    anger: '화남 마크',
+    sparkle: '반짝임',
+    hearts: '하트',
+    question: '물음표',
+    blush_lines: '홍조 ///',
+    cat_ears: '움직이는 고양이 귀',
+    shades: '사이버 선글라스',
+  },
+  clearStickers: '초기화',
+  cheekReactionLabels: {
+    shy: '볼 꼬집기 · 부끄럼',
+    jito: '볼 꼬집기 · 지토메',
+    puffed: '너무 많이 찔렀어요 · 삐짐!',
+  },
   cameraPresets: { full: '전신', bust: '상반신', closeup: '클로즈업' },
   lightingLabel: '스튜디오 조명',
   lightingPresets: {
@@ -2138,12 +2292,16 @@ const KO: StudioStrings = {
   downloadLayerPng: 'PNG 다운로드',
   hideLayer: '숨기기',
   showLayer: '표시',
+  soloLayer: '단독 표시 (Solo)',
+  exitSolo: '단독 해제',
+  layerOpacity: '불투명도',
+  doubleClickResetHint: '슬라이더를 더블클릭하면 초기화됩니다',
   alignmentWarningPrefix: '정렬 편차',
 
   builtinModels: {
     'preset-mixel-chan': {
-      name: 'Mixel-Chan · 믹셀쨩',
-      subtitle: '26레이어 MIT 공식 모델 · 커튼 깜빡임 / 젤리 아이 / 투과 눈썹',
+      name: 'Mixel-Chan 2.0 · 믹셀쨩',
+      subtitle: '34레이어 2K 무손실 · 4K 눈 / 5모음 입모양 / 2단 트윈테일 / 별빛 눈',
     },
     'preset-serena-lite': {
       name: 'Serena Lite · 세레나',
@@ -2205,6 +2363,14 @@ const KO: StudioStrings = {
   exportMixelTitle: 'Mixel 공식 번들 내보내기 (.mixel2d.zip)',
   exportMixelDesc: 'rig.model.json (v1), 모든 분리 레이어 및 물리/깜빡임 메타데이터를 포함합니다.',
   exportAction: '내보내기',
+  exportPsdTitle: 'Live2D / Photoshop 레이어 PSD (.psd)',
+  exportPsdDesc: 'Cubism 호환 폴더(뒷머리/몸/얼굴/입/눈/눈썹/앞머리)와 1:1 픽셀 좌표가 유지되는 PackBits 압축 PSD를 브라우저에서 즉시 생성합니다.',
+  exportPsdBadge: 'PSD · Cubism 호환',
+  exportShareTitle: '무로그인 인터랙티브 공유 페이지',
+  exportShareDesc: '링크를 공유하면 친구들이 브라우저에서 바로 볼 꼬집기, 고양이 귀, 표정 반응을 체험할 수 있습니다.',
+  exportNotice: '독자 MIT WebGL2 엔진 · Live2D Inc.와 무관합니다',
+  shareCardBtn: '캐릭터 공유',
+  toastShareCopied: '인터랙티브 공유 링크가 복사되었습니다',
   exportH5Title: 'Mixel H5 스타터 팩',
   exportH5Desc: '외부 CDN 없는 독립 실행형 HTML5 패키지. 바로 Mixel에 업로드할 수 있습니다.',
   exportH5Badge: 'ZIP · 제로CDN',

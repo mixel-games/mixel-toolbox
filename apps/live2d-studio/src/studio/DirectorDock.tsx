@@ -9,6 +9,8 @@ import {
   RotateCcw,
   Sparkles,
   Square,
+  Sticker,
+  X,
 } from 'lucide-react';
 import {
   EXPRESSION_PRESETS,
@@ -17,8 +19,10 @@ import {
   type CameraPresetId,
   type ExpressionId,
   type MotionId,
+  type StageStickerId,
 } from '@mixel/live2d-engine';
 import type { StudioStrings } from '../i18n/translations';
+import { STAGE_STICKER_LIST } from './StageStickersOverlay';
 
 interface DirectorDockProps {
   t: StudioStrings;
@@ -26,6 +30,7 @@ interface DirectorDockProps {
   activeMotionId: MotionId | null;
   activeCameraPreset: CameraPresetId;
   activeShowreelId: string | null;
+  activeStickers: StageStickerId[];
   showDirectorFrame: boolean;
   micLipSync: boolean;
   onSelectExpression: (id: ExpressionId) => void;
@@ -33,6 +38,8 @@ interface DirectorDockProps {
   onSelectCameraPreset: (preset: CameraPresetId) => void;
   onRunShowreel: (id: string) => void;
   onStopShowreel: () => void;
+  onToggleSticker: (id: StageStickerId) => void;
+  onClearStickers: () => void;
   onToggleDirectorFrame: () => void;
   onToggleMicLipSync: () => void;
   onResetExpression: () => void;
@@ -74,6 +81,7 @@ export const DirectorDock: React.FC<DirectorDockProps> = ({
   activeMotionId,
   activeCameraPreset,
   activeShowreelId,
+  activeStickers,
   showDirectorFrame,
   micLipSync,
   onSelectExpression,
@@ -81,11 +89,13 @@ export const DirectorDock: React.FC<DirectorDockProps> = ({
   onSelectCameraPreset,
   onRunShowreel,
   onStopShowreel,
+  onToggleSticker,
+  onClearStickers,
   onToggleDirectorFrame,
   onToggleMicLipSync,
   onResetExpression,
 }) => {
-  const [stripMode, setStripMode] = useState<'mood' | 'action' | 'reel'>('mood');
+  const [stripMode, setStripMode] = useState<'mood' | 'action' | 'props' | 'reel'>('mood');
 
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-1.5">
@@ -95,15 +105,16 @@ export const DirectorDock: React.FC<DirectorDockProps> = ({
       </div>
 
       {/* Director's Floating Console */}
-      <div className="pointer-events-auto mx-director-dock w-full max-w-[680px] rounded-2xl p-2 flex flex-col gap-1.5">
+      <div className="pointer-events-auto mx-director-dock w-full max-w-[760px] rounded-2xl p-2 flex flex-col gap-1.5">
         {/* Top Row: Mode Deck Switcher + Camera Framing + Stage Quick Toggles */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          {/* Deck tabs: Mood / Action / Showreels */}
+          {/* Deck tabs: Mood / Action / Props / Showreels */}
           <div className="inline-flex items-center gap-0.5 rounded-xl bg-[var(--mx-bg-soft)] border border-[var(--mx-border)] p-0.5">
             {(
               [
                 { id: 'mood' as const, label: t.directorExpressions, icon: <Sparkles className="w-3 h-3" /> },
                 { id: 'action' as const, label: t.directorMotions, icon: <Clapperboard className="w-3 h-3" /> },
+                { id: 'props' as const, label: t.directorProps, icon: <Sticker className="w-3 h-3" /> },
                 { id: 'reel' as const, label: t.directorShowreels, icon: <Film className="w-3 h-3" /> },
               ] as const
             ).map((item) => {
@@ -121,6 +132,11 @@ export const DirectorDock: React.FC<DirectorDockProps> = ({
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                  {item.id === 'props' && activeStickers.length > 0 && (
+                    <span className="text-[9.5px] font-mono-num px-1 rounded bg-[var(--mx-cyan-soft)] text-[var(--mx-cyan)]">
+                      {activeStickers.length}
+                    </span>
+                  )}
                   {item.id === 'reel' && activeShowreelId && (
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   )}
@@ -237,6 +253,39 @@ export const DirectorDock: React.FC<DirectorDockProps> = ({
                 </button>
               );
             })}
+
+          {stripMode === 'props' && (
+            <>
+              {STAGE_STICKER_LIST.map((item) => {
+                const active = activeStickers.includes(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onToggleSticker(item.id)}
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-[10.5px] font-medium transition cursor-pointer ${
+                      active
+                        ? 'mx-chip-cyan font-semibold'
+                        : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)]/80 text-[var(--mx-text-muted)] hover:text-[var(--mx-text)] hover:border-[var(--mx-border-strong)]'
+                    }`}
+                  >
+                    <span className="text-[12px] leading-none">{item.badge}</span>
+                    <span>{t.stickers[item.id]}</span>
+                  </button>
+                );
+              })}
+              {activeStickers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearStickers}
+                  className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-[var(--mx-border)] bg-[var(--mx-bg-soft)] px-2.5 py-1 text-[11px] text-[var(--mx-text-muted)] hover:text-rose-400 transition cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  <span>{t.clearStickers}</span>
+                </button>
+              )}
+            </>
+          )}
 
           {stripMode === 'reel' && (
             <>

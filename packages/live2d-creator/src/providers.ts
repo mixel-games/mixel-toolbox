@@ -26,7 +26,7 @@ export const DEFAULT_GOOGLE_BASE_URL = 'https://generativelanguage.googleapis.co
 
 export const DEFAULT_MODELS = {
   openrouter: {
-    imageModel: 'google/gemini-2.5-flash-image',
+    imageModel: 'google/gemini-nano-banana-3',
     visionModel: 'google/gemini-2.5-flash',
   },
   google: {
@@ -34,11 +34,11 @@ export const DEFAULT_MODELS = {
     visionModel: 'gemini-2.5-flash',
   },
   custom: {
-    imageModel: 'google/gemini-2.5-flash-image',
+    imageModel: 'google/gemini-nano-banana-3',
     visionModel: 'google/gemini-2.5-flash',
   },
   'mixel-credits': {
-    imageModel: 'google/gemini-2.5-flash-image',
+    imageModel: 'google/gemini-nano-banana-3',
     visionModel: 'google/gemini-2.5-flash',
   },
 } as const;
@@ -84,12 +84,12 @@ export function resolveEffectiveModels(cfg: ProviderConfig): EffectiveModels {
 export function parseDataUrl(dataUrl: string): { mimeType: string; base64: string } {
   const m = /^data:([^;]+);base64,(.+)$/s.exec(dataUrl.trim());
   if (!m) {
-    throw new Error('输入图片格式无效（需要 data:image/...;base64,...）');
+    throw new Error('Invalid image format (expected data:image/...;base64,...)');
   }
   return { mimeType: m[1], base64: m[2] };
 }
 
-export function formatProviderError(err: unknown, fallback = 'AI 上游调用失败'): string {
+export function formatProviderError(err: unknown, fallback = 'AI upstream request failed'): string {
   const raw = err instanceof Error ? err.message : String(err || '');
   // Scrub any accidentally echoed Bearer/API tokens
   const scrubbed = raw
@@ -97,13 +97,13 @@ export function formatProviderError(err: unknown, fallback = 'AI 上游调用失
     .replace(/AIza[a-zA-Z0-9_-]{12,}/g, 'AIza***');
   if (!scrubbed.trim()) return fallback;
   if (scrubbed.includes('401') || /unauthorized|invalid.*key/i.test(scrubbed)) {
-    return `鉴权失败：请检查 API Key 是否有效或额度充足。（${scrubbed.slice(0, 140)}）`;
+    return `Authentication failed: please verify your API key and balance. (${scrubbed.slice(0, 140)})`;
   }
   if (scrubbed.includes('402') || /insufficient.*credits|quota/i.test(scrubbed)) {
-    return `额度不足：请检查 OpenRouter / 账户积分余额。（${scrubbed.slice(0, 140)}）`;
+    return `Insufficient balance: check your OpenRouter or Mixel AI Credits balance. (${scrubbed.slice(0, 140)})`;
   }
   if (scrubbed.includes('429') || /rate.?limit/i.test(scrubbed)) {
-    return `上游请求触发限流（429），请稍候几秒后重试。`;
+    return 'Rate limit reached (429). Please retry in a few seconds.';
   }
   return scrubbed.length > 260 ? `${scrubbed.slice(0, 260)}...` : scrubbed;
 }
@@ -195,7 +195,7 @@ export async function generateImageWithProvider(
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error?.message || `Google Gemini 图像生成失败 (${res.status})`);
+      throw new Error(data?.error?.message || `Google Gemini image generation failed (${res.status})`);
     }
     const candParts: any[] = data?.candidates?.[0]?.content?.parts || [];
     let imageUrl = '';
@@ -208,7 +208,7 @@ export async function generateImageWithProvider(
       }
     }
     if (!imageUrl) {
-      throw new Error('Google Gemini 未返回图像数据，请确认所选模型支持图像输出。');
+      throw new Error('Google Gemini returned no image data. Ensure the selected model supports image output.');
     }
     return { imageUrl, text: text.trim() || undefined, model: eff.imageModel };
   }
@@ -244,12 +244,12 @@ export async function generateImageWithProvider(
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error?.message || `上游图像生成失败 (${res.status})`);
+    throw new Error(data?.error?.message || `Upstream image generation failed (${res.status})`);
   }
 
   const imageUrl = extractImageFromOpenAICompat(data);
   if (!imageUrl) {
-    throw new Error(`模型 ${eff.imageModel} 未返回图像数据，请确认其在 OpenRouter 支持 image 输出。`);
+    throw new Error(`Model ${eff.imageModel} returned no image data. Ensure it supports image output on OpenRouter.`);
   }
   return {
     imageUrl,
@@ -289,7 +289,7 @@ export async function generateVisionJsonWithProvider(
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error?.message || `Google Gemini 视觉分析失败 (${res.status})`);
+      throw new Error(data?.error?.message || `Google Gemini vision request failed (${res.status})`);
     }
     const text = (data?.candidates?.[0]?.content?.parts || [])
       .map((p: any) => p?.text || '')
@@ -320,7 +320,7 @@ export async function generateVisionJsonWithProvider(
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error?.message || `视觉模型调用失败 (${res.status})`);
+    throw new Error(data?.error?.message || `Vision model request failed (${res.status})`);
   }
   return {
     text: extractTextFromOpenAICompat(data).trim(),
@@ -347,6 +347,6 @@ export async function testProviderConnection(cfg: ProviderConfig): Promise<{
     imageModel: eff.imageModel,
     visionModel: eff.visionModel,
     latencyMs: Date.now() - started,
-    message: `连接成功（${eff.provider === 'openrouter' ? 'OpenRouter' : eff.provider === 'google' ? 'Google AI Studio' : '自定义 HTTPS'} · ${eff.visionModel}）`,
+    message: `Connected (${eff.provider === 'openrouter' ? 'OpenRouter' : eff.provider === 'google' ? 'Google AI Studio' : 'Custom HTTPS'} · ${eff.visionModel})`,
   };
 }

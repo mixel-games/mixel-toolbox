@@ -18,12 +18,16 @@ import {
   type RigPart,
 } from '@mixel/live2d-engine';
 import {
+  buildHeadRoiCrop,
   computeNearestAspectRatio,
   localSmartDecompose,
+  postProcessExtractedPartInBrowser,
+  shouldUseHeadRoi,
 } from '@mixel/live2d-creator';
 import { fmt, type StudioStrings } from '../i18n/translations';
 import {
   decomposeCharacterStreamApi,
+  detectLandmarksApi,
   generateCharacterApi,
   getHostBridge,
   getStoredApiConfig,
@@ -163,6 +167,24 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
         message: t.creatorConnectingPipeline,
       });
 
+      // For Pro BYOK full-body/small-head portraits, auto-crop a 1:1 HD Head ROI for 2x sharper eyes & mouth!
+      let precomputedLandmarks: AvatarModel['landmarks'] | undefined;
+      let precomputedHasTwinTails: boolean | undefined;
+      let headRoi: { imageUrl: string; roiBox: { x: number; y: number; w: number; h: number } } | undefined;
+      if (apiMode === 'full-parts' && cfg.provider !== 'mixel-credits' && !removeBgFirst) {
+        try {
+          const det = await detectLandmarksApi({ imageUrl: sourceImageUrl }, ctrl.signal);
+          precomputedLandmarks = det.landmarks;
+          precomputedHasTwinTails = det.hasTwinTails;
+          if (shouldUseHeadRoi(det.landmarks, det.isFallback)) {
+            const crop = await buildHeadRoiCrop(sourceImageUrl, det.landmarks);
+            headRoi = { imageUrl: crop.roiImageUrl, roiBox: crop.roiBox };
+          }
+        } catch {
+          // Non-fatal: fall back to full-canvas landmark detection inside /decompose
+        }
+      }
+
       const res = await decomposeCharacterStreamApi(
         {
           imageUrl: sourceImageUrl,
@@ -170,6 +192,8 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
           imageSize,
           removeBgFirst,
           aspectRatio: detectedRatio,
+          ...(precomputedLandmarks ? { precomputedLandmarks, precomputedHasTwinTails } : {}),
+          ...(headRoi ? { headRoi } : {}),
         },
         (ev: DecomposeProgressEvent & { parts?: RigPart[] }) => {
           setProgress({
@@ -184,10 +208,25 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
         ctrl.signal
       );
 
+      // Run client-side matte cleanup: narrow-hue cyan-safe chroma key + despill + back-hair crown shrink + 2-stage twin-tail split + QA
+      setProgress({
+        step: res.parts.length,
+        total: res.parts.length + 1,
+        message: 'Refining alpha mattes, crown locks & registration QA...',
+      });
+      const processedGroups = await Promise.all(
+        res.parts.map((part) =>
+          postProcessExtractedPartInBrowser(part, res.landmarks, {
+            splitTwinTails: rigMode === 'pro-ai',
+          })
+        )
+      );
+      const cleanedParts = processedGroups.flat().sort((a, b) => a.zIndex - b.zIndex);
+
       const model: AvatarModel = {
         id: `mixel_ai_${Date.now().toString(36)}`,
         name: charName.trim() || t.creatorDefaultCharName,
-        subtitle: `${res.parts.length} ${t.layersUnit} · ${providerMeta.shortLabel}`,
+        subtitle: `${cleanedParts.length} ${t.layersUnit} · ${providerMeta.shortLabel}`,
         sourceImageUrl: res.cleanSourceUrl || sourceImageUrl,
         width: w,
         height: h,
@@ -195,7 +234,17 @@ export const CreatorWorkbenchModal: React.FC<CreatorWorkbenchModalProps> = ({
         createdWith: 'nano-banana-3',
         createdAt: Date.now(),
         landmarks: res.landmarks,
-        parts: res.parts,
+        animePasses: {
+          bangsShadow: {
+            sourcePartRole: 'front_hair',
+            clipToPartRole: 'head_base',
+            opacity: 0.18,
+            tint: [0.24, 0.19, 0.42],
+          },
+          browThroughBangs: { opacity: 0.65 },
+          lashThroughBangs: { opacity: 0.25 },
+        },
+        parts: cleanedParts,
       };
       onModelCreated(model);
       onClose();

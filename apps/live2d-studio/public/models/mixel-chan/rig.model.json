@@ -1,803 +1,997 @@
 {
   "schema": "mixel.live2d.rig.v1",
+  "generator": "Mixel Live2D Studio 2.0 (2K Lossless)",
   "id": "preset-mixel-chan",
-  "name": "Mixel-Chan · 米可酱",
-  "subtitle": "22层开源官方看板娘 · 果冻眼 / 透眉 / 刘海投影 / ARKit 52",
-  "width": 864,
-  "height": 1152,
+  "name": "Mixel-Chan 2.0",
+  "width": 1664,
+  "height": 2496,
   "tier": "pro",
   "createdWith": "preset",
-  "createdAt": 1765300000000,
-  "modelNote": "Mixel 官方原创 MIT 开源示范模型：22 层像素对齐资产（长颈塞 + 反向视差耳 + Stencil 果冻眼 + 透眉透眼 + Crown-Weld 前发）。",
   "landmarks": {
     "headPivot": {
       "x": 0.5,
-      "y": 0.374
+      "y": 0.3506
     },
     "headCenter": {
-      "x": 0.5,
-      "y": 0.278
+      "x": 0.4997,
+      "y": 0.2544
     },
     "faceRadius": {
-      "rx": 0.125,
-      "ry": 0.12
+      "rx": 0.132,
+      "ry": 0.118
     },
     "leftEye": {
-      "x": 0.443,
-      "y": 0.284,
-      "w": 0.072,
-      "h": 0.042
+      "x": 0.4345,
+      "y": 0.2544,
+      "w": 0.0589,
+      "h": 0.028
     },
     "rightEye": {
-      "x": 0.557,
-      "y": 0.284,
-      "w": 0.072,
-      "h": 0.042
+      "x": 0.5649,
+      "y": 0.2544,
+      "w": 0.0589,
+      "h": 0.028
     },
     "mouth": {
-      "x": 0.5,
-      "y": 0.342,
-      "w": 0.048,
-      "h": 0.024
+      "x": 0.4997,
+      "y": 0.3103,
+      "w": 0.052,
+      "h": 0.026
     },
     "leftBrow": {
-      "x": 0.443,
-      "y": 0.248,
-      "w": 0.068
+      "x": 0.4444,
+      "y": 0.2125,
+      "w": 0.027
     },
     "rightBrow": {
-      "x": 0.557,
-      "y": 0.248,
-      "w": 0.068
+      "x": 0.5526,
+      "y": 0.2125,
+      "w": 0.0246
     },
     "leftCheek": {
-      "x": 0.415,
-      "y": 0.312
+      "x": 0.4195,
+      "y": 0.2864
     },
     "rightCheek": {
-      "x": 0.585,
-      "y": 0.312
+      "x": 0.5799,
+      "y": 0.2864
     },
     "bustCenter": {
       "x": 0.5,
-      "y": 0.54,
+      "y": 0.52,
       "w": 0.28,
       "h": 0.16
     },
     "hairRootL": {
-      "x": 0.362,
-      "y": 0.172
+      "x": 0.34,
+      "y": 0.145
     },
     "hairRootR": {
-      "x": 0.638,
-      "y": 0.172
+      "x": 0.66,
+      "y": 0.145
     },
     "bangsRoot": {
       "x": 0.5,
-      "y": 0.125
+      "y": 0.095
     },
     "shoulderL": {
-      "x": 0.36,
-      "y": 0.43
+      "x": 0.35,
+      "y": 0.41
     },
     "shoulderR": {
-      "x": 0.64,
-      "y": 0.43
-    }
-  },
-  "animePasses": {
-    "bangsShadow": {
-      "sourcePartRole": "front_hair",
-      "clipToPartRole": "head_base",
-      "opacity": 0.18,
-      "tint": [
-        0.24,
-        0.19,
-        0.42
-      ]
-    },
-    "browThroughBangs": {
-      "opacity": 0.65
-    },
-    "lashThroughBangs": {
-      "opacity": 0.25
+      "x": 0.65,
+      "y": 0.41
     }
   },
   "parts": [
     {
       "id": "mc_back_hair",
-      "name": "后发底冠",
+      "name": "Back Hair Crown",
       "role": "back_hair",
       "file": "parts/01_back_hair.webp",
       "zIndex": 10,
-      "visible": true,
-      "opacity": 1,
       "depth": -0.68,
       "pivot": {
         "x": 0.5,
-        "y": 0.125
+        "y": 0.095
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.282452,
+        "y": 0.096154,
+        "w": 0.432692,
+        "h": 0.351763
       },
+      "followHead": 0.88,
+      "physicsWeight": 0.55,
       "meshCols": 14,
       "meshRows": 16,
-      "physicsWeight": 0.55,
-      "followHead": 0.88,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset"
+    },
+    {
+      "id": "mc_twin_tail_l_low",
+      "name": "Left Twin-Tail Tip",
+      "role": "twin_tail_l_low",
+      "file": "parts/02b_twin_tail_l_low.webp",
+      "zIndex": 13.8,
+      "depth": -0.46,
+      "pivot": {
+        "x": 0.34,
+        "y": 0.145
+      },
+      "bounds": {
+        "x": 0.022837,
+        "y": 0.46234,
+        "w": 0.307692,
+        "h": 0.255609
+      },
+      "followHead": 0.9,
+      "physicsWeight": 1.0,
+      "meshCols": 14,
+      "meshRows": 18,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_twin_tail_l",
-      "name": "左棱镜双马尾",
+      "name": "Left Twin-Tail Root",
       "role": "twin_tail_l",
       "file": "parts/02_twin_tail_l.webp",
       "zIndex": 14,
-      "visible": true,
-      "opacity": 1,
       "depth": -0.48,
       "pivot": {
-        "x": 0.362,
-        "y": 0.172
+        "x": 0.34,
+        "y": 0.145
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.103365,
+        "y": 0.095353,
+        "w": 0.293269,
+        "h": 0.403446
       },
-      "meshCols": 14,
-      "meshRows": 22,
-      "physicsWeight": 1.0,
       "followHead": 0.94,
+      "physicsWeight": 0.82,
+      "meshCols": 14,
+      "meshRows": 16,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset"
+    },
+    {
+      "id": "mc_twin_tail_r_low",
+      "name": "Right Twin-Tail Tip",
+      "role": "twin_tail_r_low",
+      "file": "parts/03b_twin_tail_r_low.webp",
+      "zIndex": 14.8,
+      "depth": -0.46,
+      "pivot": {
+        "x": 0.66,
+        "y": 0.145
+      },
+      "bounds": {
+        "x": 0.669471,
+        "y": 0.46274,
+        "w": 0.30649,
+        "h": 0.254407
+      },
+      "followHead": 0.9,
+      "physicsWeight": 1.0,
+      "meshCols": 14,
+      "meshRows": 18,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_twin_tail_r",
-      "name": "右棱镜双马尾",
+      "name": "Right Twin-Tail Root",
       "role": "twin_tail_r",
       "file": "parts/03_twin_tail_r.webp",
       "zIndex": 15,
-      "visible": true,
-      "opacity": 1,
       "depth": -0.48,
       "pivot": {
-        "x": 0.638,
-        "y": 0.172
+        "x": 0.66,
+        "y": 0.145
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.602163,
+        "y": 0.095353,
+        "w": 0.286058,
+        "h": 0.403446
       },
-      "meshCols": 14,
-      "meshRows": 22,
-      "physicsWeight": 1.0,
       "followHead": 0.94,
+      "physicsWeight": 0.82,
+      "meshCols": 14,
+      "meshRows": 16,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_body",
-      "name": "学院机能套装(长颈塞)",
+      "name": "Academy Tech Jacket (Neck Plug)",
       "role": "body",
       "file": "parts/04_body.webp",
       "zIndex": 25,
-      "visible": true,
-      "opacity": 1,
       "depth": -0.15,
       "pivot": {
         "x": 0.5,
-        "y": 0.374
+        "y": 0.3506
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.026442,
+        "y": 0.298878,
+        "w": 0.947115,
+        "h": 0.701122
       },
+      "followHead": 0.04,
+      "physicsWeight": 0.35,
       "meshCols": 18,
       "meshRows": 22,
-      "physicsWeight": 0.35,
-      "followHead": 0.06,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
-      "id": "mc_ear_l",
-      "name": "左耳(反向视差)",
-      "role": "ear_l",
-      "file": "parts/05_ear_l.webp",
-      "zIndex": 37,
-      "visible": true,
-      "opacity": 1,
-      "depth": -0.42,
+      "id": "mc_skirt_front",
+      "name": "Gold-Lace Pleated Skirt",
+      "role": "skirt_front",
+      "file": "parts/05_skirt_front.webp",
+      "zIndex": 27,
+      "depth": 0.08,
       "pivot": {
         "x": 0.5,
-        "y": 0.374
+        "y": 0.62
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.16226,
+        "y": 0.591747,
+        "w": 0.673678,
+        "h": 0.36258
       },
-      "meshCols": 8,
-      "meshRows": 8,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "followHead": 0.0,
+      "physicsWeight": 0.85,
+      "meshCols": 16,
+      "meshRows": 16,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
-      "id": "mc_ear_r",
-      "name": "右耳(反向视差)",
-      "role": "ear_r",
-      "file": "parts/06_ear_r.webp",
-      "zIndex": 38,
-      "visible": true,
-      "opacity": 1,
-      "depth": -0.42,
+      "id": "mc_ribbon",
+      "name": "Prism Bow Brooch",
+      "role": "ribbon",
+      "file": "parts/06_ribbon.webp",
+      "zIndex": 30,
+      "depth": 0.14,
       "pivot": {
         "x": 0.5,
-        "y": 0.374
+        "y": 0.39
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.409856,
+        "y": 0.36859,
+        "w": 0.180288,
+        "h": 0.116987
       },
-      "meshCols": 8,
-      "meshRows": 8,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "followHead": 0.12,
+      "physicsWeight": 0.72,
+      "meshCols": 10,
+      "meshRows": 10,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_head_base",
-      "name": "光头素脸基底",
+      "name": "Face Base (2K HD)",
       "role": "head_base",
       "file": "parts/07_head_base.webp",
       "zIndex": 40,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.02,
       "pivot": {
         "x": 0.5,
-        "y": 0.374
+        "y": 0.3506
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.362981,
+        "y": 0.113381,
+        "w": 0.274038,
+        "h": 0.231971
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 16,
       "meshRows": 16,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_eye_l_sclera",
-      "name": "左眼白(Stencil)",
+      "name": "Left Sclera (4K Stencil)",
       "role": "eye_l_sclera",
       "file": "parts/08_eye_l_sclera.webp",
       "zIndex": 49,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.3,
       "pivot": {
-        "x": 0.443,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.402922,
+        "y": 0.239167,
+        "w": 0.06364,
+        "h": 0.030921
       },
-      "meshCols": 10,
-      "meshRows": 10,
-      "physicsWeight": 0.0,
       "followHead": 1.0,
+      "physicsWeight": 0.0,
+      "meshCols": 12,
+      "meshRows": 12,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_eye_r_sclera",
-      "name": "右眼白(Stencil)",
+      "name": "Right Sclera (4K Stencil)",
       "role": "eye_r_sclera",
       "file": "parts/09_eye_r_sclera.webp",
       "zIndex": 50,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.3,
       "pivot": {
-        "x": 0.557,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.533708,
+        "y": 0.239167,
+        "w": 0.063371,
+        "h": 0.030921
       },
-      "meshCols": 10,
-      "meshRows": 10,
-      "physicsWeight": 0.0,
       "followHead": 1.0,
+      "physicsWeight": 0.0,
+      "meshCols": 12,
+      "meshRows": 12,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_eye_l_pupil",
-      "name": "左宝石虹膜",
+      "name": "Left Nebula Iris (4K)",
       "role": "eye_l_pupil",
       "file": "parts/10_eye_l_pupil.webp",
       "zIndex": 51,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.38,
       "pivot": {
-        "x": 0.443,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.415865,
+        "y": 0.23737,
+        "w": 0.044764,
+        "h": 0.033079
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 10,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "clipBy": "mc_eye_l_sclera"
     },
     {
       "id": "mc_eye_r_pupil",
-      "name": "右宝石虹膜",
+      "name": "Right Nebula Iris (4K)",
       "role": "eye_r_pupil",
       "file": "parts/11_eye_r_pupil.webp",
       "zIndex": 52,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.38,
       "pivot": {
-        "x": 0.557,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.539371,
+        "y": 0.23719,
+        "w": 0.044764,
+        "h": 0.033079
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 10,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "clipBy": "mc_eye_r_sclera"
     },
     {
       "id": "mc_eye_l_hl",
-      "name": "左果冻高光",
+      "name": "Left Jelly Specular (4K)",
       "role": "eye_l_highlight",
       "file": "parts/12_eye_l_highlight.webp",
       "zIndex": 53,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.44,
       "pivot": {
-        "x": 0.443,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.417214,
+        "y": 0.241684,
+        "w": 0.042607,
+        "h": 0.023371
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.45,
       "meshCols": 8,
       "meshRows": 8,
-      "physicsWeight": 0.45,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "clipBy": "mc_eye_l_sclera"
     },
     {
       "id": "mc_eye_r_hl",
-      "name": "右果冻高光",
+      "name": "Right Jelly Specular (4K)",
       "role": "eye_r_highlight",
       "file": "parts/13_eye_r_highlight.webp",
       "zIndex": 54,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.44,
       "pivot": {
-        "x": 0.557,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.539371,
+        "y": 0.242044,
+        "w": 0.042607,
+        "h": 0.023191
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.45,
       "meshCols": 8,
       "meshRows": 8,
-      "physicsWeight": 0.45,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset",
+      "clipBy": "mc_eye_r_sclera"
+    },
+    {
+      "id": "mc_eye_l_starry",
+      "name": "Left Starry Eye (Hand-Drawn)",
+      "role": "eye_l_starry",
+      "file": "parts/13b_eye_l_starry.webp",
+      "zIndex": 54.2,
+      "depth": 0.45,
+      "pivot": {
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
+      },
+      "bounds": {
+        "x": 0.408053,
+        "y": 0.232772,
+        "w": 0.060096,
+        "h": 0.042468
+      },
       "followHead": 1.0,
+      "physicsWeight": 0.25,
+      "meshCols": 10,
+      "meshRows": 10,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset",
+      "clipBy": "mc_eye_l_sclera"
+    },
+    {
+      "id": "mc_eye_r_starry",
+      "name": "Right Starry Eye (Hand-Drawn)",
+      "role": "eye_r_starry",
+      "file": "parts/13c_eye_r_starry.webp",
+      "zIndex": 54.3,
+      "depth": 0.45,
+      "pivot": {
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
+      },
+      "bounds": {
+        "x": 0.531851,
+        "y": 0.232372,
+        "w": 0.059495,
+        "h": 0.042468
+      },
+      "followHead": 1.0,
+      "physicsWeight": 0.25,
+      "meshCols": 10,
+      "meshRows": 10,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "clipBy": "mc_eye_r_sclera"
     },
     {
       "id": "mc_eye_l_lashes_lower",
-      "name": "左下睫毛",
+      "name": "Left Lower Lash (Anchored)",
       "role": "eye_l_lashes_lower",
       "file": "parts/23_eye_l_lashes_lower.webp",
       "zIndex": 54.5,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.41,
       "pivot": {
-        "x": 0.443,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.426652,
+        "y": 0.267572,
+        "w": 0.012135,
+        "h": 0.003955
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 6,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_eye_r_lashes_lower",
-      "name": "右下睫毛",
+      "name": "Right Lower Lash (Anchored)",
       "role": "eye_r_lashes_lower",
       "file": "parts/24_eye_r_lashes_lower.webp",
       "zIndex": 54.6,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.41,
       "pivot": {
-        "x": 0.557,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.56418,
+        "y": 0.265055,
+        "w": 0.022921,
+        "h": 0.006472
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 6,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_eye_l_lashes",
-      "name": "左上睫毛(帘幕联动)",
+      "name": "Left Upper Lash (Curtain)",
       "role": "eye_l_lashes_upper",
       "file": "parts/14_eye_l_lashes_upper.webp",
       "zIndex": 55,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.42,
       "pivot": {
-        "x": 0.443,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.381888,
+        "y": 0.230179,
+        "w": 0.086292,
+        "h": 0.032899
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.25,
       "meshCols": 12,
       "meshRows": 8,
-      "physicsWeight": 0.25,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "lash_over_bangs"
     },
     {
       "id": "mc_eye_r_lashes",
-      "name": "右上睫毛(帘幕联动)",
+      "name": "Right Upper Lash (Curtain)",
       "role": "eye_r_lashes_upper",
       "file": "parts/15_eye_r_lashes_upper.webp",
       "zIndex": 56,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.42,
       "pivot": {
-        "x": 0.557,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.531011,
+        "y": 0.229999,
+        "w": 0.086562,
+        "h": 0.032899
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.25,
       "meshCols": 12,
       "meshRows": 8,
-      "physicsWeight": 0.25,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "lash_over_bangs"
     },
     {
       "id": "mc_eye_closed_l",
-      "name": "左自然闭眼",
+      "name": "Left Closed Eyelid",
       "role": "eye_closed_l",
       "file": "parts/16_eye_closed_l.webp",
       "zIndex": 57,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.42,
       "pivot": {
-        "x": 0.443,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.382212,
+        "y": 0.228365,
+        "w": 0.103365,
+        "h": 0.044471
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 8,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "lash_over_bangs"
     },
     {
       "id": "mc_eye_closed_r",
-      "name": "右自然闭眼",
+      "name": "Right Closed Eyelid",
       "role": "eye_closed_r",
       "file": "parts/17_eye_closed_r.webp",
       "zIndex": 58,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.42,
       "pivot": {
-        "x": 0.557,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.51262,
+        "y": 0.228365,
+        "w": 0.105168,
+        "h": 0.044471
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 8,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "lash_over_bangs"
     },
     {
       "id": "mc_eye_smile_l",
-      "name": "左笑眼弧线",
+      "name": "Left Smile Arc (^)",
       "role": "eye_smile_l",
       "file": "parts/25_eye_smile_l.webp",
       "zIndex": 58.2,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.42,
       "pivot": {
-        "x": 0.443,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.4345,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.382212,
+        "y": 0.228365,
+        "w": 0.102764,
+        "h": 0.050481
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 8,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "lash_over_bangs"
     },
     {
       "id": "mc_eye_smile_r",
-      "name": "右笑眼弧线",
+      "name": "Right Smile Arc (^)",
       "role": "eye_smile_r",
       "file": "parts/26_eye_smile_r.webp",
       "zIndex": 58.3,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.42,
       "pivot": {
-        "x": 0.557,
-        "y": 0.284,
-        "w": 0.072,
-        "h": 0.042
+        "x": 0.5649,
+        "y": 0.2544,
+        "w": 0.0589,
+        "h": 0.028
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.513221,
+        "y": 0.228365,
+        "w": 0.104567,
+        "h": 0.050481
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 8,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "lash_over_bangs"
     },
     {
       "id": "mc_mouth",
-      "name": "中性微笑唇",
+      "name": "Mouth Neutral",
       "role": "mouth",
       "file": "parts/20_mouth.webp",
       "zIndex": 59,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.36,
       "pivot": {
-        "x": 0.5,
-        "y": 0.342,
-        "w": 0.048,
-        "h": 0.024
+        "x": 0.4997,
+        "y": 0.3103,
+        "w": 0.052,
+        "h": 0.026
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.461538,
+        "y": 0.294471,
+        "w": 0.077524,
+        "h": 0.030449
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 8,
       "meshRows": 8,
-      "physicsWeight": 0.0,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset"
+    },
+    {
+      "id": "mc_mouth_smile",
+      "name": "Mouth Smile",
+      "role": "mouth_smile",
+      "file": "parts/20b_mouth_smile.webp",
+      "zIndex": 59.2,
+      "depth": 0.36,
+      "pivot": {
+        "x": 0.4997,
+        "y": 0.3103,
+        "w": 0.052,
+        "h": 0.026
+      },
+      "bounds": {
+        "x": 0.457933,
+        "y": 0.293269,
+        "w": 0.084135,
+        "h": 0.031651
+      },
       "followHead": 1.0,
+      "physicsWeight": 0.0,
+      "meshCols": 8,
+      "meshRows": 8,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_mouth_open",
-      "name": "元气开口(Ah)",
+      "name": "Mouth Open (Eh)",
       "role": "mouth_open",
       "file": "parts/21_mouth_open.webp",
       "zIndex": 60,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.36,
       "pivot": {
-        "x": 0.5,
-        "y": 0.342,
-        "w": 0.048,
-        "h": 0.024
+        "x": 0.4997,
+        "y": 0.3103,
+        "w": 0.052,
+        "h": 0.026
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.459135,
+        "y": 0.290865,
+        "w": 0.081731,
+        "h": 0.038862
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 10,
       "meshRows": 10,
-      "physicsWeight": 0.0,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset"
+    },
+    {
+      "id": "mc_mouth_a",
+      "name": "Mouth Wide (Ah)",
+      "role": "mouth_a",
+      "file": "parts/21b_mouth_a.webp",
+      "zIndex": 60.1,
+      "depth": 0.36,
+      "pivot": {
+        "x": 0.4997,
+        "y": 0.3103,
+        "w": 0.052,
+        "h": 0.026
+      },
+      "bounds": {
+        "x": 0.455529,
+        "y": 0.289263,
+        "w": 0.088942,
+        "h": 0.040465
+      },
       "followHead": 1.0,
+      "physicsWeight": 0.0,
+      "meshCols": 10,
+      "meshRows": 10,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset"
+    },
+    {
+      "id": "mc_mouth_i",
+      "name": "Mouth Grin (Ee)",
+      "role": "mouth_i",
+      "file": "parts/21c_mouth_i.webp",
+      "zIndex": 60.2,
+      "depth": 0.36,
+      "pivot": {
+        "x": 0.4997,
+        "y": 0.3103,
+        "w": 0.052,
+        "h": 0.026
+      },
+      "bounds": {
+        "x": 0.453125,
+        "y": 0.292067,
+        "w": 0.094351,
+        "h": 0.036058
+      },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
+      "meshCols": 10,
+      "meshRows": 10,
+      "opacity": 1,
+      "visible": true,
+      "source": "preset"
+    },
+    {
+      "id": "mc_mouth_o",
+      "name": "Mouth Round (Oh)",
+      "role": "mouth_o",
+      "file": "parts/21d_mouth_o.webp",
+      "zIndex": 60.3,
+      "depth": 0.36,
+      "pivot": {
+        "x": 0.4997,
+        "y": 0.3103,
+        "w": 0.052,
+        "h": 0.026
+      },
+      "bounds": {
+        "x": 0.469351,
+        "y": 0.291266,
+        "w": 0.061298,
+        "h": 0.038462
+      },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
+      "meshCols": 10,
+      "meshRows": 10,
+      "opacity": 1,
+      "visible": true,
       "source": "preset"
     },
     {
       "id": "mc_brow_l",
-      "name": "左眉(透眉)",
+      "name": "Left Eyebrow (Thru-Bangs)",
       "role": "brow_l",
       "file": "parts/18_brow_l.webp",
       "zIndex": 62,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.4,
       "pivot": {
-        "x": 0.443,
-        "y": 0.248,
-        "w": 0.068
+        "x": 0.4444,
+        "y": 0.2125,
+        "w": 0.027
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.423077,
+        "y": 0.208734,
+        "w": 0.041466,
+        "h": 0.008413
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 8,
       "meshRows": 6,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "brow_over_bangs"
     },
     {
       "id": "mc_brow_r",
-      "name": "右眉(透眉)",
+      "name": "Right Eyebrow (Thru-Bangs)",
       "role": "brow_r",
       "file": "parts/19_brow_r.webp",
       "zIndex": 63,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.4,
       "pivot": {
-        "x": 0.557,
-        "y": 0.248,
-        "w": 0.068
+        "x": 0.5526,
+        "y": 0.2125,
+        "w": 0.0246
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.533654,
+        "y": 0.208734,
+        "w": 0.039062,
+        "h": 0.008413
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.0,
       "meshCols": 8,
       "meshRows": 6,
-      "physicsWeight": 0.0,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "animePass": "brow_over_bangs"
     },
     {
       "id": "mc_front_hair",
-      "name": "前刘海/鬓角(Crown-Weld)",
+      "name": "Front Bangs (2K Crown-Weld)",
       "role": "front_hair",
       "file": "parts/22_front_hair.webp",
       "zIndex": 70,
-      "visible": true,
-      "opacity": 1,
       "depth": 0.56,
       "pivot": {
         "x": 0.5,
-        "y": 0.125
+        "y": 0.095
       },
       "bounds": {
-        "x": 0,
-        "y": 0,
-        "w": 1,
-        "h": 1
+        "x": 0.329928,
+        "y": 0.086138,
+        "w": 0.339543,
+        "h": 0.302885
       },
+      "followHead": 1.0,
+      "physicsWeight": 0.45,
       "meshCols": 16,
       "meshRows": 16,
-      "physicsWeight": 0.45,
-      "followHead": 1.0,
+      "opacity": 1,
+      "visible": true,
       "source": "preset",
       "crownWeld": true
     }

@@ -31,9 +31,12 @@ interface LeftLayerDockProps {
   historyRecords: HistoryRecordMeta[];
   loadingRecordId: string | null;
   highlightedPartId: string | null;
+  soloPartId: string | null;
   hasApiKey: boolean;
   isMobileDrawer?: boolean;
   onTogglePartVisible: (partId: string) => void;
+  onTogglePartSolo: (partId: string) => void;
+  onChangePartOpacity: (partId: string, opacity: number) => void;
   onMovePartZ: (partId: string, dir: 'up' | 'down') => void;
   onHighlightPart: (partId: string | null) => void;
   onRegeneratePart: (part: RigPart) => Promise<void>;
@@ -51,9 +54,12 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
   historyRecords,
   loadingRecordId,
   highlightedPartId,
+  soloPartId,
   hasApiKey,
   isMobileDrawer = false,
   onTogglePartVisible,
+  onTogglePartSolo,
+  onChangePartOpacity,
   onMovePartZ,
   onHighlightPart,
   onRegeneratePart,
@@ -67,6 +73,7 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
   const [layerQuery, setLayerQuery] = useState('');
+  const [expandedOpacityId, setExpandedOpacityId] = useState<string | null>(null);
   const [lightboxPart, setLightboxPart] = useState<RigPart | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(100);
 
@@ -286,9 +293,20 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
               <Layers className="w-3.5 h-3.5 text-[var(--mx-champagne)] shrink-0" />
               <span className="text-[11px] font-semibold truncate">{t.layersTitle}</span>
             </div>
-            <span className="text-[10px] text-[var(--mx-text-muted)] font-mono-num shrink-0">
-              {visibleCount}/{model.parts.length}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {soloPartId && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePartSolo(soloPartId)}
+                  className="rounded-md mx-chip-cyan border px-1.5 py-0.5 text-[9.5px] font-semibold cursor-pointer"
+                >
+                  {t.exitSolo}
+                </button>
+              )}
+              <span className="text-[10px] text-[var(--mx-text-muted)] font-mono-num">
+                {visibleCount}/{model.parts.length}
+              </span>
+            </div>
           </div>
           <div className="relative">
             <Search className="w-3 h-3 text-[var(--mx-text-faint)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -307,108 +325,160 @@ export const LeftLayerDock: React.FC<LeftLayerDockProps> = ({
           {sortedPartsDesc.map((part) => {
             const meta = PART_ROLE_META[part.role];
             const isHighlighted = highlightedPartId === part.id;
+            const isSolo = soloPartId === part.id;
+            const dimmedBySolo = Boolean(soloPartId && !isSolo);
             const isRegen = regeneratingId === part.id;
+            const showOpacityBar = expandedOpacityId === part.id;
 
             return (
               <div
                 key={part.id}
                 onMouseEnter={() => onHighlightPart(part.id)}
                 onMouseLeave={() => onHighlightPart(null)}
-                className={`group relative flex items-center gap-2 rounded-xl border px-2 py-1.5 h-[50px] transition overflow-hidden ${
-                  isHighlighted
+                className={`group relative rounded-xl border px-2 py-1.5 transition overflow-hidden ${
+                  isSolo
+                    ? 'mx-chip-cyan'
+                    : isHighlighted
                     ? 'mx-chip-active'
                     : 'border-[var(--mx-border)] bg-[var(--mx-surface-raised)] hover:border-[var(--mx-border-strong)]'
-                } ${!part.visible ? 'opacity-45' : ''}`}
+                } ${!part.visible || dimmedBySolo ? 'opacity-45' : ''}`}
               >
-                <button
-                  type="button"
-                  title={t.zoomInspectTitle}
-                  onClick={() => {
-                    setLightboxPart(part);
-                    setLightboxZoom(150);
-                  }}
-                  className="w-8 h-9 rounded-md checker-thumb border border-[var(--mx-border)] overflow-hidden shrink-0 flex items-center justify-center cursor-zoom-in"
-                >
-                  <img src={part.imageUrl} alt={part.name} className="w-full h-full object-contain" loading="lazy" />
-                </button>
-
-                <div className="flex-1 min-w-0 pr-6">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span
-                      className="w-2 h-2 rounded-xs shrink-0"
-                      style={{ backgroundColor: meta?.color || '#6366f1' }}
-                    />
-                    <span className="text-[11px] font-medium truncate">{part.name}</span>
-                    {part.alignmentWarning && (
-                      <span
-                        title={`${t.alignmentWarningPrefix}: ${part.alignmentWarning}`}
-                        className="text-amber-500 shrink-0"
-                      >
-                        <AlertTriangle className="w-3 h-3" />
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[9.5px] text-[var(--mx-text-muted)] font-mono-num">
-                    <span>Z{part.zIndex}</span>
-                    <span>·</span>
-                    <span>D{part.depth >= 0 ? `+${part.depth.toFixed(1)}` : part.depth.toFixed(1)}</span>
-                    {part.clipBy && <span className="text-[var(--mx-cyan)]">· STENCIL</span>}
-                  </div>
-                </div>
-
-                {/* Hover Quick Actions */}
-                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 rounded-md bg-[var(--mx-surface)]/95 px-0.5 py-0.5">
-                  <div className="hidden group-hover:flex items-center gap-0.5">
-                    <button
-                      title={t.zoomInspectTitle}
-                      onClick={() => {
-                        setLightboxPart(part);
-                        setLightboxZoom(150);
-                      }}
-                      className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
-                    >
-                      <Maximize2 className="w-3 h-3" />
-                    </button>
-                    <button
-                      title={t.moveLayerUp}
-                      onClick={() => onMovePartZ(part.id, 'up')}
-                      className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
-                    >
-                      <ChevronUp className="w-3 h-3" />
-                    </button>
-                    <button
-                      title={t.moveLayerDown}
-                      onClick={() => onMovePartZ(part.id, 'down')}
-                      className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
-                    >
-                      <ChevronDown className="w-3 h-3" />
-                    </button>
-                    {hasApiKey && (
-                      <button
-                        title={t.aiRegeneratePart}
-                        onClick={() => handleRegen(part)}
-                        disabled={Boolean(regeneratingId)}
-                        className="p-1 rounded hover:bg-[var(--mx-surface-muted)] text-[var(--mx-champagne)] cursor-pointer disabled:opacity-40"
-                      >
-                        {isRegen ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                      </button>
-                    )}
-                    <button
-                      title={t.downloadLayerPng}
-                      onClick={() => handleDownloadPart(part)}
-                      className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
-                    >
-                      <Download className="w-3 h-3" />
-                    </button>
-                  </div>
+                <div className="flex items-center gap-2 min-h-[38px]">
                   <button
-                    title={part.visible ? t.hideLayer : t.showLayer}
-                    onClick={() => onTogglePartVisible(part.id)}
-                    className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
+                    type="button"
+                    title={t.zoomInspectTitle}
+                    onClick={() => {
+                      setLightboxPart(part);
+                      setLightboxZoom(150);
+                    }}
+                    className="w-8 h-9 rounded-md checker-thumb border border-[var(--mx-border)] overflow-hidden shrink-0 flex items-center justify-center cursor-zoom-in"
                   >
-                    {part.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 opacity-50" />}
+                    <img src={part.imageUrl} alt={part.name} className="w-full h-full object-contain" loading="lazy" />
                   </button>
+
+                  <div
+                    className="flex-1 min-w-0 pr-12 cursor-pointer"
+                    onClick={() => setExpandedOpacityId((curr) => (curr === part.id ? null : part.id))}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2 h-2 rounded-xs shrink-0"
+                        style={{ backgroundColor: meta?.color || '#6366f1' }}
+                      />
+                      <span className="text-[11px] font-medium truncate">{part.name}</span>
+                      {part.alignmentWarning && (
+                        <span
+                          title={`${t.alignmentWarningPrefix}: ${part.alignmentWarning}`}
+                          className="text-amber-500 shrink-0"
+                        >
+                          <AlertTriangle className="w-3 h-3" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-0.5 text-[9.5px] text-[var(--mx-text-muted)] font-mono-num">
+                      <span>Z{part.zIndex}</span>
+                      <span>·</span>
+                      <span>D{part.depth >= 0 ? `+${part.depth.toFixed(1)}` : part.depth.toFixed(1)}</span>
+                      {part.opacity < 0.99 && (
+                        <span className="text-[var(--mx-champagne)]">· {Math.round(part.opacity * 100)}%</span>
+                      )}
+                      {part.clipBy && <span className="text-[var(--mx-cyan)]">· STENCIL</span>}
+                    </div>
+                  </div>
+
+                  {/* Hover Quick Actions + Solo + Visibility */}
+                  <div className="absolute right-1.5 top-2 flex items-center gap-0.5 rounded-md bg-[var(--mx-surface)]/95 px-0.5 py-0.5">
+                    <div className="hidden group-hover:flex items-center gap-0.5">
+                      <button
+                        title={t.zoomInspectTitle}
+                        onClick={() => {
+                          setLightboxPart(part);
+                          setLightboxZoom(150);
+                        }}
+                        className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
+                      >
+                        <Maximize2 className="w-3 h-3" />
+                      </button>
+                      <button
+                        title={t.moveLayerUp}
+                        onClick={() => onMovePartZ(part.id, 'up')}
+                        className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
+                      >
+                        <ChevronUp className="w-3 h-3" />
+                      </button>
+                      <button
+                        title={t.moveLayerDown}
+                        onClick={() => onMovePartZ(part.id, 'down')}
+                        className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
+                      >
+                        <ChevronDown className="w-3 h-3" />
+                      </button>
+                      {hasApiKey && (
+                        <button
+                          title={t.aiRegeneratePart}
+                          onClick={() => handleRegen(part)}
+                          disabled={Boolean(regeneratingId)}
+                          className="p-1 rounded hover:bg-[var(--mx-surface-muted)] text-[var(--mx-champagne)] cursor-pointer disabled:opacity-40"
+                        >
+                          {isRegen ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                        </button>
+                      )}
+                      <button
+                        title={t.downloadLayerPng}
+                        onClick={() => handleDownloadPart(part)}
+                        className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      title={isSolo ? t.exitSolo : t.soloLayer}
+                      onClick={() => onTogglePartSolo(part.id)}
+                      className={`w-5 h-5 rounded text-[9.5px] font-bold font-mono-num flex items-center justify-center cursor-pointer transition ${
+                        isSolo
+                          ? 'bg-[var(--mx-cyan)] text-[#07080a]'
+                          : 'text-[var(--mx-text-muted)] hover:bg-[var(--mx-surface-muted)] hover:text-[var(--mx-text)]'
+                      }`}
+                    >
+                      S
+                    </button>
+                    <button
+                      title={part.visible ? t.hideLayer : t.showLayer}
+                      onClick={() => onTogglePartVisible(part.id)}
+                      className="p-1 rounded hover:bg-[var(--mx-surface-muted)] cursor-pointer"
+                    >
+                      {part.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 opacity-50" />}
+                    </button>
+                  </div>
                 </div>
+
+                {/* Expandable Per-Layer Opacity Slider */}
+                {showOpacityBar && (
+                  <div
+                    className="mt-1.5 pt-1.5 border-t border-[var(--mx-border)] flex items-center gap-2"
+                    title={t.doubleClickResetHint}
+                    onDoubleClick={() => onChangePartOpacity(part.id, 1)}
+                  >
+                    <span className="text-[9.5px] text-[var(--mx-text-muted)] shrink-0">{t.layerOpacity}</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      value={part.opacity}
+                      onChange={(e) => onChangePartOpacity(part.id, parseFloat(e.target.value))}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        onChangePartOpacity(part.id, 1);
+                      }}
+                      className="flex-1 mx-range cursor-pointer"
+                    />
+                    <span className="text-[9.5px] font-mono-num text-[var(--mx-text-muted)] w-7 text-right">
+                      {Math.round(part.opacity * 100)}%
+                    </span>
+                  </div>
+                )}
               </div>
             );
           })}

@@ -276,15 +276,122 @@ export const IDLE_ACTS: IdleActSpec[] = [
   },
 ];
 
-export function evaluateOrganicIdle(nowSec: number): IdleActDelta {
+/** Smooth seeded 1D cubic value noise in [-1, 1] so idle motion never visibly loops. */
+function hash1D(n: number, seed: number): number {
+  let x = (Math.imul(n, 374761393) + Math.imul(seed, 668265263)) | 0;
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return (((x ^ (x >>> 16)) >>> 0) / 2147483648) - 1.0;
+}
+
+export function valueNoise1D(t: number, seed: number): number {
+  const i = Math.floor(t);
+  const f = t - i;
+  const u = f * f * (3 - 2 * f);
+  const a = hash1D(i, seed);
+  const b = hash1D(i + 1, seed);
+  return a + (b - a) * u;
+}
+
+/** Soft knee clamp: linear up to `knee`, smoothly saturating toward `cap` via tanh. */
+export function softKnee(v: number, knee: number, cap: number): number {
+  const a = Math.abs(v);
+  if (a <= knee) return v;
+  return Math.sign(v) * (knee + (cap - knee) * Math.tanh((a - knee) / Math.max(0.001, cap - knee)));
+}
+
+/**
+ * Asymmetric physiological breathing wave in [0..1]:
+ * 40% smooth inhale -> 48% relaxed exhale -> 12% resting pause, with gently drifting cycle length (3.3..4.3s).
+ */
+export function evaluateOrganicBreath(nowSec: number): number {
+  const drift = valueNoise1D(nowSec * 0.11, 91) * 0.12;
+  const phase = ((nowSec / 3.85 + drift) % 1 + 1) % 1;
+  if (phase < 0.4) {
+    const u = phase / 0.4;
+    return 0.5 - 0.5 * Math.cos(u * Math.PI);
+  }
+  if (phase < 0.88) {
+    const u = (phase - 0.4) / 0.48;
+    return 0.5 + 0.5 * Math.cos(u * Math.PI);
+  }
+  return 0;
+}
+
+export interface AttendPointerResult {
+  angleX: number;
+  angleY: number;
+  angleZ: number;
+  eyeBallX: number;
+  eyeBallY: number;
+  bodyAngleX: number;
+  bodyAngleZ: number;
+  browLift: number;
+  warmSquint: number;
+}
+
+/**
+ * Lifelike `Attend` cursor-following model:
+ * Soft-caps head yaw around ~13.8 deg so 2.5D volume stays rock-solid while eyes lead briskly,
+ * brows lift on quick/near movement, and lingering near the face elicits a gentle warm squint.
+ */
+export function evaluateAttendPointer(
+  nx: number,
+  ny: number,
+  pointerSpeed = 0,
+  faceLingerSec = 0
+): AttendPointerResult {
+  const r = Math.hypot(nx, ny);
+  const softScale = r > 1e-4 ? Math.tanh(r * 1.02) / r : 0;
+  const mx = nx * softScale;
+  const my = ny * softScale;
+
+  // Head turns gracefully inside the sweet spot (soft knee 9 deg -> cap 14.5 deg)
+  const angleX = softKnee(mx * 16.5, 9.0, 14.5);
+  const angleY = softKnee(-my * 12.5, 7.0, 11.5);
+  const angleZ = softKnee(mx * 5.2, 3.2, 5.8);
+
+  // Eyes lead decisively and carry attention
+  const eyeBallX = Math.max(-0.88, Math.min(0.88, mx * 0.92));
+  const eyeBallY = Math.max(-0.78, Math.min(0.78, -my * 0.82));
+
+  // Shoulders counter-follow lightly so the head moves *against* the torso instead of tilting rigidly
+  const bodyAngleX = softKnee(mx * 2.6, 1.8, 3.2);
+  const bodyAngleZ = softKnee(-mx * 1.1, 0.8, 1.6);
+
+  const nearFace = Math.max(0, 1 - Math.hypot(nx, ny + 0.15) / 0.75);
+  const browLift = Math.min(0.28, pointerSpeed * 0.09 + nearFace * 0.11);
+  const warmSquint = nearFace * smoothstep(0.65, 2.2, faceLingerSec) * 0.36;
+
   return {
-    angleX: 5.2 * Math.sin(nowSec * 0.43) + 2.4 * Math.sin(nowSec * 0.91 + 1.2),
-    angleY: 2.8 * Math.sin(nowSec * 0.67 + 0.4) + 1.3 * Math.cos(nowSec * 1.15),
-    angleZ: 4.2 * Math.sin(nowSec * 0.37 + 0.9) + 1.6 * Math.sin(nowSec * 0.83 + 2.1),
-    bodyAngleX: 2.3 * Math.sin(nowSec * 0.39 + 0.3),
-    bodyAngleZ: 1.7 * Math.sin(nowSec * 0.35 + 1.4),
-    eyeBallX: 0.28 * Math.sin(nowSec * 0.53 + 0.7) + 0.12 * Math.sin(nowSec * 1.27),
-    eyeBallY: 0.14 * Math.sin(nowSec * 0.47 + 1.9),
+    angleX,
+    angleY,
+    angleZ,
+    eyeBallX,
+    eyeBallY,
+    bodyAngleX,
+    bodyAngleZ,
+    browLift,
+    warmSquint,
+  };
+}
+
+export function evaluateOrganicIdle(nowSec: number): IdleActDelta {
+  // Multi-octave cubic value noise: never repeats like fixed sine ratios
+  const nX = valueNoise1D(nowSec * 0.24, 11) * 4.8 + valueNoise1D(nowSec * 0.58, 12) * 2.1;
+  const nY = valueNoise1D(nowSec * 0.29, 21) * 2.6 + valueNoise1D(nowSec * 0.67, 22) * 1.1;
+  const nZ = valueNoise1D(nowSec * 0.21, 31) * 3.8 + valueNoise1D(nowSec * 0.49, 32) * 1.4;
+  const bX = valueNoise1D(nowSec * 0.19 - 0.18, 11) * 2.1;
+  const bZ = valueNoise1D(nowSec * 0.17 - 0.22, 31) * 1.4;
+  const eX = valueNoise1D(nowSec * 0.46, 41) * 0.28 + valueNoise1D(nowSec * 1.05, 42) * 0.11;
+  const eY = valueNoise1D(nowSec * 0.38, 51) * 0.15;
+  return {
+    angleX: softKnee(nX, 5.5, 9.5),
+    angleY: softKnee(nY, 3.2, 5.5),
+    angleZ: softKnee(nZ, 4.2, 7.2),
+    bodyAngleX: bX,
+    bodyAngleZ: bZ,
+    eyeBallX: eX,
+    eyeBallY: eY,
   };
 }
 

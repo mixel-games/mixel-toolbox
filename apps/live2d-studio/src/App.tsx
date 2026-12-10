@@ -47,12 +47,14 @@ import {
   type RigPart,
   type StageBackground,
   type StageLighting,
+  type StageStickerId,
   type TrackingMode,
   type TrackingTelemetry,
   type ViewerSettings,
   type VowelId,
   type WardrobeState,
 } from '@mixel/live2d-engine';
+import { postProcessExtractedPartInBrowser } from '@mixel/live2d-creator';
 import { BUILTIN_PRESET_MODELS, isBuiltinPresetId, PRESET_MIXEL_CHAN } from './data/builtinModels';
 import {
   DEFAULT_STUDIO_LOCALE,
@@ -82,6 +84,7 @@ import {
   setActiveModelId,
 } from './services/historyStorage';
 import { triggerVideoDownload } from './utils/stageRecorder';
+import { exportCanvasPngSnapshot } from './utils/mixelExporter';
 import { StageViewport, type StageViewportHandle } from './studio/StageViewport';
 import { DirectorDock } from './studio/DirectorDock';
 import { LeftLayerDock } from './studio/LeftLayerDock';
@@ -95,25 +98,65 @@ type MobileSheetMode = null | 'layers' | InspectorTab;
 const LOCALE_STORAGE_KEY = 'mixel_studio_locale_v2';
 const LIGHTING_CYCLE: StageLighting[] = ['atelier', 'prism', 'sunset', 'moonlight', 'flat'];
 
+const VALID_STICKER_IDS = new Set<StageStickerId>([
+  'sweat',
+  'anger',
+  'sparkle',
+  'hearts',
+  'question',
+  'blush_lines',
+  'cat_ears',
+  'shades',
+]);
+
+function resolvePresetByQuery(raw: string | null): AvatarModel | null {
+  if (!raw) return null;
+  const key = raw.trim().toLowerCase();
+  if (key === 'mixel-chan' || key === 'preset-mixel-chan' || key === 'mixel-chan-neko') {
+    return BUILTIN_PRESET_MODELS.find((m) => m.id === 'preset-mixel-chan') || null;
+  }
+  if (key === 'serena-lite' || key === 'preset-serena-lite' || key === 'serena') {
+    return BUILTIN_PRESET_MODELS.find((m) => m.id === 'preset-serena-lite') || null;
+  }
+  return BUILTIN_PRESET_MODELS.find((m) => m.id.toLowerCase() === key) || null;
+}
+
 export function App() {
-  // Parse OBS / Embed URL query params (`?clean=1&embed=1&bg=chroma&mode=webcam&lang=en`)
+  // Parse OBS / Embed / Showcase URL query params (`?clean=1&embed=1&showcase=1&model=mixel-chan&cam=bust&stickers=cat_ears,sparkle&create=1`)
   const urlOpts = useMemo(() => {
     const sp = new URLSearchParams(window.location.search);
     const clean = sp.get('clean') === '1';
+    const showcase = sp.get('showcase') === '1';
+    const openCreate = sp.get('create') === '1';
     const embedded = sp.get('embed') === '1' || getHostBridge()?.mode === 'embedded';
+    const modelParam = sp.get('model');
+    const rawCam = sp.get('cam');
+    const cam: CameraPresetId =
+      rawCam === 'bust' || rawCam === 'closeup' || rawCam === 'full' ? rawCam : 'full';
+    const rawStickers = (sp.get('stickers') || '')
+      .split(',')
+      .map((x) => x.trim() as StageStickerId)
+      .filter((x) => VALID_STICKER_IDS.has(x));
     const rawBg = sp.get('bg');
+    const presetFromUrl = resolvePresetByQuery(modelParam);
+    const defaultBg: StageBackground = presetFromUrl?.pseudo3DBackdrop?.length ? 'scene' : 'ink';
     const bg: StageBackground =
       rawBg === 'chroma' || rawBg === 'grid' || rawBg === 'ink' || rawBg === 'paper' || rawBg === 'scene'
         ? rawBg
-        : 'ink';
+        : defaultBg;
     const rawMode = sp.get('mode');
     const mode: TrackingMode =
       rawMode === 'webcam' || rawMode === 'cursor' || rawMode === 'manual' || rawMode === 'auto'
         ? rawMode
         : 'auto';
     const langParam = sp.get('lang');
-    return { clean, embedded, bg, mode, langParam };
+    return { clean, showcase, openCreate, embedded, modelParam, cam, stickers: rawStickers, bg, mode, langParam };
   }, []);
+
+  const initialModel = useMemo(
+    () => resolvePresetByQuery(urlOpts.modelParam) || PRESET_MIXEL_CHAN,
+    [urlOpts.modelParam]
+  );
 
   const [dark, setDark] = useState<boolean>(() => {
     try {
@@ -162,19 +205,20 @@ export function App() {
     }
   }, [dark]);
 
-  const [model, setModel] = useState<AvatarModel>(PRESET_MIXEL_CHAN);
+  const [model, setModel] = useState<AvatarModel>(initialModel);
   const [params, setParams] = useState<RigParams>({ ...DEFAULT_RIG_PARAMS });
   const [activeExpression, setActiveExpression] = useState<ExpressionId>('normal');
   const [expressionIntensity, setExpressionIntensity] = useState<number>(1.0);
   const [activeVowel, setActiveVowel] = useState<VowelId>('REST');
   const [activeMotion, setActiveMotion] = useState<{ id: MotionId; startedAt: number } | null>(null);
-  const [activeCameraPreset, setActiveCameraPreset] = useState<CameraPresetId>('full');
+  const [activeCameraPreset, setActiveCameraPreset] = useState<CameraPresetId>(urlOpts.cam);
   const [activeShowreelId, setActiveShowreelId] = useState<string | null>(null);
+  const [activeStickers, setActiveStickers] = useState<StageStickerId[]>(urlOpts.stickers);
   const [sliderCooldownUntil, setSliderCooldownUntil] = useState(0);
   const [blinkSlowMo, setBlinkSlowMo] = useState(false);
 
   const [wardrobeState, setWardrobeState] = useState<WardrobeState>(() =>
-    createInitialWardrobeState(PRESET_MIXEL_CHAN.wardrobe)
+    createInitialWardrobeState(initialModel.wardrobe)
   );
 
   const [settings, setSettings] = useState<ViewerSettings>({
@@ -207,6 +251,7 @@ export function App() {
   const [telemetry, setTelemetry] = useState<TrackingTelemetry | null>(null);
   const [webcamError, setWebcamError] = useState<string | null>(null);
   const [highlightedPartId, setHighlightedPartId] = useState<string | null>(null);
+  const [soloPartId, setSoloPartId] = useState<string | null>(null);
   const [resetCameraTrigger, setResetCameraTrigger] = useState(0);
 
   // Panels & Modals (distinct from KomaRig 3-column: Left Layers Deck is slide-out on demand, Right Inspector open on md+)
@@ -214,7 +259,7 @@ export function App() {
   const [rightInspectorOpen, setRightInspectorOpen] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('expr');
   const [mobileSheet, setMobileSheet] = useState<MobileSheetMode>(null);
-  const [creatorOpen, setCreatorOpen] = useState(false);
+  const [creatorOpen, setCreatorOpen] = useState(() => urlOpts.openCreate && !urlOpts.showcase);
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
@@ -281,22 +326,29 @@ export function App() {
     window.addEventListener('mixel:host-updated', onHostUpdated);
     void refreshProviderHealth();
     void refreshHistory().then(async () => {
+      if (urlOpts.modelParam || urlOpts.showcase) return;
       const savedId = getActiveModelId();
       if (savedId && !isBuiltinPresetId(savedId)) {
         const restored = await loadHistoryModel(savedId);
         if (restored) setModel(restored);
       }
     });
+    if (urlOpts.cam !== 'full') {
+      window.setTimeout(() => {
+        stageRef.current?.applyCameraPreset(urlOpts.cam);
+      }, 120);
+    }
     return () => {
       window.removeEventListener('mixel:host-updated', onHostUpdated);
       stopShowreel();
     };
-  }, [refreshProviderHealth, refreshHistory, stopShowreel]);
+  }, [refreshProviderHealth, refreshHistory, stopShowreel, urlOpts.cam, urlOpts.modelParam, urlOpts.showcase]);
 
   const applyModel = useCallback((next: AvatarModel) => {
     setModel(next);
     setActiveModelId(next.id);
     setWardrobeState(createInitialWardrobeState(next.wardrobe));
+    setSoloPartId(null);
     setActiveCameraPreset('full');
     setResetCameraTrigger((n) => n + 1);
     if (next.pseudo3DBackdrop?.length) {
@@ -495,11 +547,13 @@ export function App() {
         role: part.role,
         landmarks: model.landmarks,
       });
+      const [polished] = await postProcessExtractedPartInBrowser(
+        { ...part, imageUrl: res.part.imageUrl, alignmentWarning: undefined },
+        model.landmarks
+      );
       const updatedModel: AvatarModel = {
         ...model,
-        parts: model.parts.map((p) =>
-          p.id === part.id ? { ...p, imageUrl: res.part.imageUrl, alignmentWarning: undefined } : p
-        ),
+        parts: model.parts.map((p) => (p.id === part.id ? polished : p)),
       };
       setModel(updatedModel);
       if (!isBuiltinPresetId(updatedModel.id)) {
@@ -520,6 +574,17 @@ export function App() {
     setModel((curr) => ({
       ...curr,
       parts: curr.parts.map((p) => (p.id === partId ? { ...p, visible: !p.visible } : p)),
+    }));
+  };
+
+  const handleTogglePartSolo = (partId: string) => {
+    setSoloPartId((curr) => (curr === partId ? null : partId));
+  };
+
+  const handleChangePartOpacity = (partId: string, opacity: number) => {
+    setModel((curr) => ({
+      ...curr,
+      parts: curr.parts.map((p) => (p.id === partId ? { ...p, opacity: Math.max(0, Math.min(1, opacity)) } : p)),
     }));
   };
 
@@ -588,7 +653,11 @@ export function App() {
         e.preventDefault();
         const f = e.dataTransfer.files?.[0];
         if (!f) return;
-        if (f.name.toLowerCase().endsWith('.zip') || f.name.toLowerCase().endsWith('.json')) {
+        if (
+          f.name.toLowerCase().endsWith('.zip') ||
+          f.name.toLowerCase().endsWith('.livliv') ||
+          f.name.toLowerCase().endsWith('.json')
+        ) {
           void handleImportFile(f).catch((err) => showToast(err?.message || t.toastImportFailed));
         } else if (f.type.startsWith('image/')) {
           const reader = new FileReader();
@@ -603,7 +672,7 @@ export function App() {
       <input
         ref={importInputRef}
         type="file"
-        accept=".zip,.json"
+        accept=".zip,.livliv,.json"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -613,7 +682,7 @@ export function App() {
       />
 
       {/* COMPACT DIRECTOR TOP BAR */}
-      {!urlOpts.clean && (
+      {!urlOpts.clean && !urlOpts.showcase && (
         <header className="h-12 shrink-0 px-2.5 lg:px-3.5 border-b border-[var(--mx-border)] bg-[var(--mx-surface)]/95 backdrop-blur-md flex items-center justify-between gap-2 z-30">
           {/* Left: Brand (standalone) + Cast Model Switcher */}
           <div className="flex items-center gap-2 min-w-0">
@@ -764,7 +833,7 @@ export function App() {
       {/* MAIN CINEMA STUDIO WORKSPACE */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
         {/* LEFT VERTICAL STUDIO TOOL RAIL (md+) — Distinct from KomaRig 3-column & LangCore bottom bar */}
-        {!urlOpts.clean && (
+        {!urlOpts.clean && !urlOpts.showcase && (
           <nav
             aria-label="Studio Rail"
             className="hidden md:flex w-[52px] shrink-0 h-full border-r border-[var(--mx-border)] bg-[var(--mx-bg-soft)] flex-col items-center py-2.5 gap-1.5 z-25"
@@ -833,7 +902,7 @@ export function App() {
         )}
 
         {/* COLLAPSIBLE LEFT LAYER & CAST DECK (slides open cleanly on demand) */}
-        {!urlOpts.clean && leftDeckOpen && (
+        {!urlOpts.clean && !urlOpts.showcase && leftDeckOpen && (
           <div className="hidden md:flex h-full z-20">
             <LeftLayerDock
               t={t}
@@ -841,8 +910,11 @@ export function App() {
               historyRecords={historyRecords}
               loadingRecordId={loadingRecordId}
               highlightedPartId={highlightedPartId}
+              soloPartId={soloPartId}
               hasApiKey={hasRemoteKey}
               onTogglePartVisible={handleTogglePartVisible}
+              onTogglePartSolo={handleTogglePartSolo}
+              onChangePartOpacity={handleChangePartOpacity}
               onMovePartZ={handleMovePartZ}
               onHighlightPart={setHighlightedPartId}
               onRegeneratePart={handleRegeneratePart}
@@ -869,9 +941,11 @@ export function App() {
             settings={settings}
             trackingConfig={trackingConfig}
             activeMotion={activeMotion}
+            activeStickers={activeStickers}
             isRecording={isRecording}
             blinkSlowMo={blinkSlowMo}
             highlightedPartId={highlightedPartId}
+            soloPartId={soloPartId}
             resetCameraTrigger={resetCameraTrigger}
             cleanMode={urlOpts.clean}
             onFpsUpdate={setFps}
@@ -889,10 +963,10 @@ export function App() {
             onMotionComplete={() => setActiveMotion(null)}
           />
 
-          {/* Top-Left Cinema Telemetry Pill */}
+          {/* Top Cinema Telemetry + Quick Stage Tools (flex wrap prevents overlap on narrow split stages) */}
           {!urlOpts.clean && (
-            <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-1.5 flex-wrap">
-              <div className="mx-glass rounded-full px-3 py-1 text-[10.5px] font-mono-num flex items-center gap-1.5">
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center justify-between gap-2 flex-wrap">
+              <div className="mx-glass rounded-full px-2.5 py-1 text-[10.5px] font-mono-num flex items-center gap-1.5">
                 <span className={`w-1.5 h-1.5 rounded-full ${isRecording ? 'bg-rose-500 animate-pulse' : 'bg-emerald-400'}`} />
                 <span>{fps} FPS</span>
                 <span className="opacity-35">·</span>
@@ -913,55 +987,85 @@ export function App() {
                   </>
                 ) : null}
               </div>
-            </div>
-          )}
 
-          {/* Top-Right Quick Stage Tools: Lighting, Blink, 0.25x Slow-Mo, Reset Camera */}
-          {!urlOpts.clean && (
-            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
-              <button
-                type="button"
-                title={t.lightingLabel}
-                onClick={handleCycleLighting}
-                className="mx-glass rounded-full px-2.5 py-1.5 text-[11px] font-medium inline-flex items-center gap-1.5 hover:border-[var(--mx-champagne)] transition cursor-pointer"
-              >
-                <Sun className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
-                <span className="hidden sm:inline">{t.lightingPresets[currentLighting]}</span>
-              </button>
-              <button
-                type="button"
-                title={t.blinkTooltip}
-                onClick={() => stageRef.current?.triggerBlink(false)}
-                className="mx-glass rounded-full px-2.5 py-1.5 text-[11px] font-medium inline-flex items-center gap-1.5 hover:border-[var(--mx-champagne)] transition cursor-pointer"
-              >
-                <Eye className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
-                <span className="hidden sm:inline">{t.blinkBtn}</span>
-              </button>
-              <button
-                type="button"
-                title={t.slowMoTooltip}
-                onClick={() => {
-                  setBlinkSlowMo((v) => !v);
-                  stageRef.current?.triggerBlink(false);
-                }}
-                className={`rounded-full px-2.5 py-1.5 text-[11px] font-mono-num inline-flex items-center gap-1 transition cursor-pointer border ${
-                  blinkSlowMo ? 'mx-chip-active backdrop-blur-md' : 'mx-glass hover:border-[var(--mx-border-strong)]'
-                }`}
-              >
-                <Timer className="w-3 h-3" />
-                <span>{t.slowMoBtn}</span>
-              </button>
-              <button
-                type="button"
-                title={t.resetCameraTooltip}
-                onClick={() => {
-                  setActiveCameraPreset('full');
-                  setResetCameraTrigger((n) => n + 1);
-                }}
-                className="mx-glass p-1.5 rounded-full hover:border-[var(--mx-border-strong)] transition cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+              <div className="pointer-events-auto flex items-center gap-1.5 ml-auto">
+                {urlOpts.showcase && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettings((s) => ({
+                          ...s,
+                          trackingMode: s.trackingMode === 'webcam' ? 'auto' : 'webcam',
+                        }))
+                      }
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1.5 transition cursor-pointer border ${
+                        settings.trackingMode === 'webcam'
+                          ? 'mx-chip-cyan backdrop-blur-md'
+                          : 'mx-glass hover:border-[var(--mx-champagne)]'
+                      }`}
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{t.modeWebcam}</span>
+                    </button>
+                    <button
+                      type="button"
+                      title={t.exportPngTitle}
+                      onClick={() => {
+                        const c = stageRef.current?.getCanvas();
+                        if (c) exportCanvasPngSnapshot(c, model.name);
+                      }}
+                      className="mx-glass rounded-full px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1.5 hover:border-[var(--mx-champagne)] transition cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
+                      <span className="hidden sm:inline">PNG</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  title={t.lightingLabel}
+                  onClick={handleCycleLighting}
+                  className="mx-glass rounded-full px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1.5 hover:border-[var(--mx-champagne)] transition cursor-pointer"
+                >
+                  <Sun className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
+                  <span className="hidden xl:inline">{t.lightingPresets[currentLighting]}</span>
+                </button>
+                <button
+                  type="button"
+                  title={t.blinkTooltip}
+                  onClick={() => stageRef.current?.triggerBlink(false)}
+                  className="mx-glass rounded-full px-2.5 py-1 text-[11px] font-medium inline-flex items-center gap-1.5 hover:border-[var(--mx-champagne)] transition cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5 text-[var(--mx-champagne)]" />
+                  <span className="hidden sm:inline">{t.blinkBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  title={t.slowMoTooltip}
+                  onClick={() => {
+                    setBlinkSlowMo((v) => !v);
+                    stageRef.current?.triggerBlink(false);
+                  }}
+                  className={`rounded-full px-2 py-1 text-[11px] font-mono-num inline-flex items-center gap-1 transition cursor-pointer border ${
+                    blinkSlowMo ? 'mx-chip-active backdrop-blur-md' : 'mx-glass hover:border-[var(--mx-border-strong)]'
+                  }`}
+                >
+                  <Timer className="w-3 h-3" />
+                  <span>{t.slowMoBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  title={t.resetCameraTooltip}
+                  onClick={() => {
+                    setActiveCameraPreset('full');
+                    setResetCameraTrigger((n) => n + 1);
+                  }}
+                  className="mx-glass p-1.5 rounded-full hover:border-[var(--mx-border-strong)] transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -973,6 +1077,7 @@ export function App() {
               activeMotionId={activeMotion?.id ?? null}
               activeCameraPreset={activeCameraPreset}
               activeShowreelId={activeShowreelId}
+              activeStickers={activeStickers}
               showDirectorFrame={Boolean(settings.showDirectorFrame)}
               micLipSync={trackingConfig.audioLipSync}
               onSelectExpression={(id) => handleSelectExpression(id)}
@@ -980,6 +1085,12 @@ export function App() {
               onSelectCameraPreset={handleSelectCameraPreset}
               onRunShowreel={handleRunShowreel}
               onStopShowreel={stopShowreel}
+              onToggleSticker={(id) =>
+                setActiveStickers((curr) =>
+                  curr.includes(id) ? curr.filter((x) => x !== id) : [...curr, id]
+                )
+              }
+              onClearStickers={() => setActiveStickers([])}
               onToggleDirectorFrame={() =>
                 setSettings((s) => ({ ...s, showDirectorFrame: !s.showDirectorFrame }))
               }
@@ -996,7 +1107,7 @@ export function App() {
         </main>
 
         {/* DESKTOP/TABLET RIGHT INSPECTOR (md+ visible when toggled open) */}
-        {!urlOpts.clean && rightInspectorOpen && (
+        {!urlOpts.clean && !urlOpts.showcase && rightInspectorOpen && (
           <div className="hidden md:flex h-full">
             <RightInspector
               t={t}
@@ -1056,7 +1167,7 @@ export function App() {
         )}
 
         {/* MOBILE GLASS BOTTOM SHEET (< md) */}
-        {!urlOpts.clean && mobileSheet && (
+        {!urlOpts.clean && !urlOpts.showcase && mobileSheet && (
           <div className="md:hidden fixed inset-x-0 bottom-14 z-30 h-[46dvh] rounded-t-2xl mx-glass-dense flex flex-col overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--mx-border)] shrink-0">
               <div className="w-8 h-1 rounded-full bg-[var(--mx-border-strong)] mx-auto" />
@@ -1078,8 +1189,11 @@ export function App() {
                   historyRecords={historyRecords}
                   loadingRecordId={loadingRecordId}
                   highlightedPartId={highlightedPartId}
+                  soloPartId={soloPartId}
                   hasApiKey={hasRemoteKey}
                   onTogglePartVisible={handleTogglePartVisible}
+                  onTogglePartSolo={handleTogglePartSolo}
+                  onChangePartOpacity={handleChangePartOpacity}
                   onMovePartZ={handleMovePartZ}
                   onHighlightPart={setHighlightedPartId}
                   onRegeneratePart={handleRegeneratePart}
@@ -1158,7 +1272,7 @@ export function App() {
       </div>
 
       {/* MOBILE BOTTOM NAVIGATION (< md) */}
-      {!urlOpts.clean && (
+      {!urlOpts.clean && !urlOpts.showcase && (
         <nav className="md:hidden h-14 shrink-0 border-t border-[var(--mx-border)] bg-[var(--mx-surface)]/95 backdrop-blur-md grid grid-cols-5 px-1 z-30">
           {[
             { id: 'layers' as MobileSheetMode, label: t.railLayers, icon: <Layers className="w-4 h-4" /> },
@@ -1221,6 +1335,8 @@ export function App() {
         t={t}
         open={exportModalOpen}
         model={model}
+        activeStickers={activeStickers}
+        activeCameraPreset={activeCameraPreset}
         getCanvas={() => stageRef.current?.getCanvas() || null}
         onClose={() => setExportModalOpen(false)}
       />

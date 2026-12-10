@@ -13,6 +13,7 @@ import {
   type RectNorm,
   type RigPart,
 } from '@mixel/live2d-engine';
+import { isHeadRoiRole } from './partRegistration';
 import {
   generateImageWithProvider,
   generateVisionJsonWithProvider,
@@ -227,7 +228,7 @@ interface PartSpec {
 const PART_SPECS: Record<string, PartSpec> = {
   back_hair: {
     role: 'back_hair',
-    name: '后发与背发',
+    name: 'Back Hair',
     zIndex: 10,
     depth: -0.65,
     followHead: 0.88,
@@ -236,11 +237,37 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 18,
     pivot: (lm) => lm.bangsRoot,
     instruction:
-      'Extract ONLY the back hair and long hair behind the head/shoulders in exact pixel alignment, filling hidden areas behind the neck cleanly. Solid flat #00FF00 chroma background everywhere else.',
+      'Extract ONLY the back hair mass behind the head and shoulders as a continuous solid hair shape (filling areas hidden behind the face and neck cleanly, WITHOUT front bangs, WITHOUT twin-tails if separated, NO face, NO body). Flat uniform #00FF00 chroma background with ZERO shadows or green bounce.',
+  },
+  twin_tail_l: {
+    role: 'twin_tail_l',
+    name: 'Left Twin-Tail',
+    zIndex: 14,
+    depth: -0.48,
+    followHead: 0.92,
+    physicsWeight: 0.95,
+    meshCols: 14,
+    meshRows: 20,
+    pivot: (lm) => lm.hairRootL,
+    instruction:
+      'Extract ONLY the complete twin-tail on the viewer-LEFT side, including its hair ribbon/ornament down to the hair tips. REMOVE head, front hair, right twin-tail, body, and sleeves. Flat uniform #00FF00 chroma background with ZERO green reflection.',
+  },
+  twin_tail_r: {
+    role: 'twin_tail_r',
+    name: 'Right Twin-Tail',
+    zIndex: 15,
+    depth: -0.48,
+    followHead: 0.92,
+    physicsWeight: 0.95,
+    meshCols: 14,
+    meshRows: 20,
+    pivot: (lm) => lm.hairRootR,
+    instruction:
+      'Extract ONLY the complete twin-tail on the viewer-RIGHT side, including its hair ribbon/ornament down to the hair tips. REMOVE head, front hair, left twin-tail, body, and sleeves. Flat uniform #00FF00 chroma background with ZERO green reflection.',
   },
   body: {
     role: 'body',
-    name: '身体与服饰(含颈塞)',
+    name: 'Body & Outfit (Neck Plug)',
     zIndex: 25,
     depth: -0.15,
     followHead: 0.05,
@@ -249,11 +276,37 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 22,
     pivot: (lm) => lm.headPivot,
     instruction:
-      'Extract ONLY the character torso, outfit, arms, and an extended rounded neck plug reaching slightly upward into where the chin sits (remove head and hair completely). Exact pixel alignment on flat #00FF00 chroma background.',
+      'Extract ONLY the headless torso, outfit, arms, and an extended smooth cylindrical neck plug reaching slightly upward into the chin area (remove head, face, ears, and hair completely, naturally completing collar/shoulders where hair covered them). Flat uniform #00FF00 chroma background with ZERO shadows or green bounce.',
+  },
+  skirt_front: {
+    role: 'skirt_front',
+    name: 'Front Skirt',
+    zIndex: 27,
+    depth: 0.08,
+    followHead: 0.0,
+    physicsWeight: 0.85,
+    meshCols: 16,
+    meshRows: 16,
+    pivot: (lm) => ({ x: lm.bustCenter.x, y: Math.min(0.85, lm.bustCenter.y + 0.1) }),
+    instruction:
+      'Extract ONLY the skirt / lower dress pleats and ribbons cleanly in exact pixel alignment. Flat uniform #00FF00 chroma background.',
+  },
+  ribbon: {
+    role: 'ribbon',
+    name: 'Ribbon / Bow',
+    zIndex: 30,
+    depth: 0.14,
+    followHead: 0.12,
+    physicsWeight: 0.72,
+    meshCols: 10,
+    meshRows: 10,
+    pivot: (lm) => ({ x: lm.headPivot.x, y: Math.min(0.85, lm.headPivot.y + 0.05) }),
+    instruction:
+      'Extract ONLY the chest ribbon / bow tie / brooch ornament cleanly in exact pixel alignment. Flat uniform #00FF00 chroma background.',
   },
   head_base: {
     role: 'head_base',
-    name: '光头素脸基底',
+    name: 'Bare Face Base',
     zIndex: 40,
     depth: 0.02,
     followHead: 1.0,
@@ -262,11 +315,11 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 16,
     pivot: (lm) => lm.headPivot,
     instruction:
-      'Extract ONLY the clean bald head silhouette and smooth skin face canvas with NO hair, NO eyes, NO eyebrows, and NO mouth (paint smooth matching forehead/cheek skin cleanly where hair and facial features were). Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY the clean bald head oval, ears, smooth skin, blush, and tiny nose dot with NO hair, NO bangs, NO eyes, NO lashes, NO eyebrows, NO mouth, and NO neck/clothes (paint smooth matching forehead and cheek skin cleanly where they were). Flat uniform #00FF00 chroma background.',
   },
   eye_l: {
     role: 'eye_l',
-    name: '左眼眼白与睫毛',
+    name: 'Left Sclera & Lashes',
     zIndex: 49,
     depth: 0.3,
     followHead: 1.0,
@@ -275,11 +328,11 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 10,
     pivot: (lm) => ({ x: lm.leftEye.x, y: lm.leftEye.y }),
     instruction:
-      'Extract ONLY the viewer-left eye white sclera and crisp eyelashes/eyelid outline (remove the colored iris/pupil cleanly, leave bright white sclera inside). Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY the viewer-left eye white sclera and crisp eyelashes/eyelid outline (remove the colored iris/pupil cleanly, leaving smooth shaded white sclera inside). Flat uniform #00FF00 chroma background.',
   },
   eye_r: {
     role: 'eye_r',
-    name: '右眼眼白与睫毛',
+    name: 'Right Sclera & Lashes',
     zIndex: 50,
     depth: 0.3,
     followHead: 1.0,
@@ -288,11 +341,11 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 10,
     pivot: (lm) => ({ x: lm.rightEye.x, y: lm.rightEye.y }),
     instruction:
-      'Extract ONLY the viewer-right eye white sclera and crisp eyelashes/eyelid outline (remove the colored iris/pupil cleanly, leave bright white sclera inside). Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY the viewer-right eye white sclera and crisp eyelashes/eyelid outline (remove the colored iris/pupil cleanly, leaving smooth shaded white sclera inside). Flat uniform #00FF00 chroma background.',
   },
   eye_l_pupil: {
     role: 'eye_l_pupil',
-    name: '左眼虹膜瞳孔',
+    name: 'Left Iris & Highlights',
     zIndex: 51,
     depth: 0.38,
     followHead: 1.0,
@@ -301,11 +354,11 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 10,
     pivot: (lm) => ({ x: lm.leftEye.x, y: lm.leftEye.y }),
     instruction:
-      'Extract ONLY the viewer-left colored iris, pupil, and eye highlights (no sclera, no lashes, no skin). Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY the viewer-left complete rounded colored iris, pupil, and eye highlights (paint the hidden upper arc cleanly; NO sclera, NO lashes, NO skin). Flat uniform #00FF00 chroma background.',
   },
   eye_r_pupil: {
     role: 'eye_r_pupil',
-    name: '右眼虹膜瞳孔',
+    name: 'Right Iris & Highlights',
     zIndex: 52,
     depth: 0.38,
     followHead: 1.0,
@@ -314,11 +367,37 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 10,
     pivot: (lm) => ({ x: lm.rightEye.x, y: lm.rightEye.y }),
     instruction:
-      'Extract ONLY the viewer-right colored iris, pupil, and eye highlights (no sclera, no lashes, no skin). Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY the viewer-right complete rounded colored iris, pupil, and eye highlights (paint the hidden upper arc cleanly; NO sclera, NO lashes, NO skin). Flat uniform #00FF00 chroma background.',
+  },
+  eye_l_starry: {
+    role: 'eye_l_starry',
+    name: 'Left Starry Eye',
+    zIndex: 54.2,
+    depth: 0.45,
+    followHead: 1.0,
+    physicsWeight: 0.25,
+    meshCols: 10,
+    meshRows: 10,
+    pivot: (lm) => ({ x: lm.leftEye.x, y: lm.leftEye.y }),
+    instruction:
+      'Draw ONLY the viewer-left iris glowing with radiant golden-white four-point diamond star sparkles (NO sclera, NO lashes, NO skin). Flat uniform #00FF00 chroma background.',
+  },
+  eye_r_starry: {
+    role: 'eye_r_starry',
+    name: 'Right Starry Eye',
+    zIndex: 54.3,
+    depth: 0.45,
+    followHead: 1.0,
+    physicsWeight: 0.25,
+    meshCols: 10,
+    meshRows: 10,
+    pivot: (lm) => ({ x: lm.rightEye.x, y: lm.rightEye.y }),
+    instruction:
+      'Draw ONLY the viewer-right iris glowing with radiant golden-white four-point diamond star sparkles (NO sclera, NO lashes, NO skin). Flat uniform #00FF00 chroma background.',
   },
   eye_closed: {
     role: 'eye_closed',
-    name: '自然闭眼睫毛',
+    name: 'Closed Eyelashes',
     zIndex: 57,
     depth: 0.42,
     followHead: 1.0,
@@ -327,11 +406,37 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 8,
     pivot: (lm) => lm.headCenter,
     instruction:
-      'Draw ONLY both gently closed resting anime eyelashes (smooth natural downward resting curve aligned with the lower eyelid baseline of both eyes, NO hair, NO skin, NO brows). Exact pixel alignment on #00FF00 background.',
+      'Draw ONLY both gently closed resting anime eyelashes (smooth natural downward resting curve aligned with the lower eyelid baseline of both eyes, NO hair, NO skin, NO brows). Flat uniform #00FF00 chroma background.',
+  },
+  eye_smile_l: {
+    role: 'eye_smile_l',
+    name: 'Left Smile Arc (^)',
+    zIndex: 58.2,
+    depth: 0.42,
+    followHead: 1.0,
+    physicsWeight: 0,
+    meshCols: 10,
+    meshRows: 8,
+    pivot: (lm) => ({ x: lm.leftEye.x, y: lm.leftEye.y }),
+    instruction:
+      'Draw ONLY the viewer-left joyful upward-curved smiling eye eyelash arc (^), NO hair, NO skin, NO iris. Flat uniform #00FF00 chroma background.',
+  },
+  eye_smile_r: {
+    role: 'eye_smile_r',
+    name: 'Right Smile Arc (^)',
+    zIndex: 58.3,
+    depth: 0.42,
+    followHead: 1.0,
+    physicsWeight: 0,
+    meshCols: 10,
+    meshRows: 8,
+    pivot: (lm) => ({ x: lm.rightEye.x, y: lm.rightEye.y }),
+    instruction:
+      'Draw ONLY the viewer-right joyful upward-curved smiling eye eyelash arc (^), NO hair, NO skin, NO iris. Flat uniform #00FF00 chroma background.',
   },
   eyebrows: {
     role: 'eyebrows',
-    name: '双眉(透眉)',
+    name: 'Eyebrows (Thru-Bangs)',
     zIndex: 62,
     depth: 0.4,
     followHead: 1.0,
@@ -340,11 +445,11 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 6,
     pivot: (lm) => lm.headCenter,
     instruction:
-      'Extract ONLY both eyebrows cleanly reconstructed without any overlapping hair strands. Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY both clean reconstructed eyebrows with ZERO overlapping hair strands or skin. Flat uniform #00FF00 chroma background.',
   },
   mouth: {
     role: 'mouth',
-    name: '闭合微笑唇',
+    name: 'Mouth (Closed)',
     zIndex: 59,
     depth: 0.36,
     followHead: 1.0,
@@ -353,11 +458,24 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 8,
     pivot: (lm) => ({ x: lm.mouth.x, y: lm.mouth.y }),
     instruction:
-      'Extract ONLY the closed smiling mouth line/lips from the reference character. Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY the closed mouth line/lips from the reference character (NO face skin). Flat uniform #00FF00 chroma background.',
+  },
+  mouth_smile: {
+    role: 'mouth_smile',
+    name: 'Mouth (Smile)',
+    zIndex: 59.2,
+    depth: 0.36,
+    followHead: 1.0,
+    physicsWeight: 0,
+    meshCols: 8,
+    meshRows: 8,
+    pivot: (lm) => ({ x: lm.mouth.x, y: lm.mouth.y }),
+    instruction:
+      'Draw ONLY a gentle upturned smiling closed anime mouth line matching the exact reference mouth position (NO face skin). Flat uniform #00FF00 chroma background.',
   },
   mouth_open: {
     role: 'mouth_open',
-    name: '张口元气嘴(Ah)',
+    name: 'Mouth (Open Eh)',
     zIndex: 60,
     depth: 0.36,
     followHead: 1.0,
@@ -366,11 +484,50 @@ const PART_SPECS: Record<string, PartSpec> = {
     meshRows: 10,
     pivot: (lm) => ({ x: lm.mouth.x, y: lm.mouth.y }),
     instruction:
-      'Draw ONLY an expressive open "Ah" anime mouth (warm pink cavity, soft upper teeth line, tongue) matching the exact position and style of the reference mouth. NO face skin. Exact pixel alignment on #00FF00 background.',
+      'Draw ONLY an expressive medium-open anime mouth (warm pink cavity, subtle upper teeth, pink tongue) matching the exact position and style of the reference mouth (NO face skin). Flat uniform #00FF00 chroma background.',
+  },
+  mouth_a: {
+    role: 'mouth_a',
+    name: 'Mouth (Wide Ah)',
+    zIndex: 60.1,
+    depth: 0.36,
+    followHead: 1.0,
+    physicsWeight: 0,
+    meshCols: 10,
+    meshRows: 10,
+    pivot: (lm) => ({ x: lm.mouth.x, y: lm.mouth.y }),
+    instruction:
+      'Draw ONLY a wide joyful open "Ah" anime mouth with clean upper teeth and pink tongue matching the reference mouth position (NO face skin). Flat uniform #00FF00 chroma background.',
+  },
+  mouth_i: {
+    role: 'mouth_i',
+    name: 'Mouth (Grin Ee)',
+    zIndex: 60.2,
+    depth: 0.36,
+    followHead: 1.0,
+    physicsWeight: 0,
+    meshCols: 10,
+    meshRows: 10,
+    pivot: (lm) => ({ x: lm.mouth.x, y: lm.mouth.y }),
+    instruction:
+      'Draw ONLY a bright wide horizontal "Ee" grin showing crisp clenched white anime teeth matching the reference mouth position (NO face skin). Flat uniform #00FF00 chroma background.',
+  },
+  mouth_o: {
+    role: 'mouth_o',
+    name: 'Mouth (Round Oh)',
+    zIndex: 60.3,
+    depth: 0.36,
+    followHead: 1.0,
+    physicsWeight: 0,
+    meshCols: 10,
+    meshRows: 10,
+    pivot: (lm) => ({ x: lm.mouth.x, y: lm.mouth.y }),
+    instruction:
+      'Draw ONLY a cute small round "Oh" anime mouth with warm coral interior matching the reference mouth position (NO face skin). Flat uniform #00FF00 chroma background.',
   },
   front_hair: {
     role: 'front_hair',
-    name: '前刘海与鬓角(Crown-Weld)',
+    name: 'Front Bangs (Crown-Weld)',
     zIndex: 70,
     depth: 0.56,
     followHead: 1.0,
@@ -380,7 +537,7 @@ const PART_SPECS: Record<string, PartSpec> = {
     crownWeld: true,
     pivot: (lm) => lm.bangsRoot,
     instruction:
-      'Extract ONLY the front hair bangs, crown top hair, and cheek sideburns framing the face (NO face skin, NO eyes, NO body, NO back hair). Exact pixel alignment on #00FF00 background.',
+      'Extract ONLY the front hair bangs, crown top parting, and cheek-framing side locks (NO face skin, NO eyes, NO twin-tails, NO ribbons, NO body, NO back hair). Flat uniform #00FF00 chroma background with ZERO green reflection.',
   },
 };
 
@@ -391,7 +548,8 @@ export async function regenerateSinglePartByRole(
   landmarks: AvatarLandmarks,
   customInstruction?: string,
   imageSize: '1K' | '2K' = '1K',
-  aspectRatio = '3:4'
+  aspectRatio = '3:4',
+  boundsOverride?: RectNorm
 ): Promise<RigPart> {
   const spec = PART_SPECS[role] || {
     role,
@@ -409,7 +567,7 @@ export async function regenerateSinglePartByRole(
   const fullPrompt = [
     spec.instruction,
     customInstruction?.trim() ? `ADDITIONAL DIRECTION: ${customInstruction.trim()}` : '',
-    'CRITICAL: Do NOT shift, crop, zoom, or resize the character. Preserve exact canvas coordinates so this layer aligns 1:1 with the reference portrait.',
+    'CRITICAL: Do NOT shift, crop, zoom, or resize the character. Preserve exact 1:1 canvas coordinates and crisp lineart matching the reference portrait.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -431,14 +589,15 @@ export async function regenerateSinglePartByRole(
     opacity: 1,
     depth: spec.depth,
     pivot: spec.pivot(landmarks),
-    bounds: FULL_BOUNDS,
+    bounds: boundsOverride || FULL_BOUNDS,
     meshCols: spec.meshCols,
     meshRows: spec.meshRows,
     physicsWeight: spec.physicsWeight,
     followHead: spec.followHead,
     source: 'nano-banana-3',
     ...(spec.crownWeld ? { crownWeld: true } : {}),
-    ...(role === 'eyebrows' ? { animePass: 'brow_over_bangs' as const } : {}),
+    ...(role === 'eyebrows' || role === 'brow_l' || role === 'brow_r' ? { animePass: 'brow_over_bangs' as const } : {}),
+    ...(role === 'eye_closed' || role === 'eye_smile_l' || role === 'eye_smile_r' ? { animePass: 'lash_over_bangs' as const } : {}),
   };
 }
 
@@ -451,6 +610,8 @@ export async function decomposeCharacterPipeline(
     aspectRatio?: string;
     precomputedLandmarks?: AvatarLandmarks;
     precomputedHasTwinTails?: boolean;
+    /** Optional 1:1 HD Head ROI crop for full-body/small-head portraits (2x sharper facial features!) */
+    headRoi?: { imageUrl: string; roiBox: RectNorm };
   },
   onProgress?: (ev: DecomposeProgressEvent) => void
 ): Promise<{
@@ -458,7 +619,10 @@ export async function decomposeCharacterPipeline(
   landmarks: AvatarLandmarks;
   cleanSourceUrl: string;
 }> {
-  const roles: PartRole[] =
+  let landmarks = options.precomputedLandmarks;
+  let hasTwinTails = Boolean(options.precomputedHasTwinTails);
+
+  const baseRoles: PartRole[] =
     options.mode === 'native-layered'
       ? ['back_hair', 'body', 'head_base', 'eye_closed', 'mouth_open', 'front_hair']
       : [
@@ -476,20 +640,26 @@ export async function decomposeCharacterPipeline(
           'front_hair',
         ];
 
-  const totalSteps = roles.length + 1;
-  let landmarks = options.precomputedLandmarks;
-
   if (!landmarks) {
     onProgress?.({
       step: 1,
-      totalSteps,
+      totalSteps: baseRoles.length + 1,
       stage: 'landmarks',
-      message: '视觉模型正在识别五官、颈部枢纽与发根锚点...',
+      message: 'Detecting facial landmarks, neck pivot & hair roots...',
     });
     const det = await detectCharacterLandmarks(cfg, imageUrl);
     landmarks = det.landmarks;
+    if (options.precomputedHasTwinTails === undefined) {
+      hasTwinTails = det.hasTwinTails;
+    }
   }
 
+  const roles: PartRole[] =
+    options.mode === 'full-parts' && hasTwinTails
+      ? ['back_hair', 'twin_tail_l', 'twin_tail_r', ...baseRoles.slice(1)]
+      : baseRoles;
+
+  const totalSteps = roles.length + 1;
   const parts: RigPart[] = [];
   const concurrency = 3;
   let completed = 1;
@@ -498,21 +668,23 @@ export async function decomposeCharacterPipeline(
     const batch = roles.slice(i, i + concurrency);
     const batchParts = await Promise.all(
       batch.map(async (role) => {
+        const useRoi = Boolean(options.headRoi && isHeadRoiRole(role));
         const part = await regenerateSinglePartByRole(
           cfg,
-          imageUrl,
+          useRoi ? options.headRoi!.imageUrl : imageUrl,
           role,
           landmarks!,
           undefined,
           options.imageSize || '1K',
-          options.aspectRatio || '3:4'
+          useRoi ? '1:1' : (options.aspectRatio || '3:4'),
+          useRoi ? options.headRoi!.roiBox : undefined
         );
         completed += 1;
         onProgress?.({
           step: completed,
           totalSteps,
           stage: `part:${role}`,
-          message: `已提取图层：${part.name}（${completed}/${totalSteps}）`,
+          message: `Extracted ${part.name} (${completed}/${totalSteps})`,
           part,
         });
         return part;
@@ -525,8 +697,8 @@ export async function decomposeCharacterPipeline(
   const eyeL = parts.find((p) => p.role === 'eye_l');
   const eyeR = parts.find((p) => p.role === 'eye_r');
   for (const p of parts) {
-    if (p.role === 'eye_l_pupil' && eyeL) p.clipBy = eyeL.id;
-    if (p.role === 'eye_r_pupil' && eyeR) p.clipBy = eyeR.id;
+    if ((p.role === 'eye_l_pupil' || p.role === 'eye_l_starry') && eyeL) p.clipBy = eyeL.id;
+    if ((p.role === 'eye_r_pupil' || p.role === 'eye_r_starry') && eyeR) p.clipBy = eyeR.id;
   }
 
   parts.sort((a, b) => a.zIndex - b.zIndex);
