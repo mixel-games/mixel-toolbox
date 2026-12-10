@@ -1,6 +1,6 @@
 ---
 name: mixel-live2d-studio
-description: Build, decompose, rig, auto-refine via MCP/CLI, face-track, and embed zero-SDK WebGL2 2.5D anime characters with Mixel Live2D Studio (mixel-games/mixel-toolbox). Covers Nano Banana 3 decomposition, SoftParts squishy cheeks & twitching ears, 4 KB FFT 5-vowel lip-sync, layered Adobe PSD export, standalone @mixel/live2d-player SDK (.mixel2d.zip + .livliv + PNGTuber), and MCP/CLI automated rig inspection & patching.
+description: Build, decompose (up to Ultra 47-Layer NB3 rigs with 9-layer eyes & soft bust physics), rig, auto-refine via MCP/CLI, face-track, and embed zero-SDK WebGL2 2.5D anime characters with Mixel Live2D Studio (mixel-games/mixel-toolbox). Covers Nano Banana 3 amodal decomposition, 6 painted 3D virtual streaming rooms, SoftParts squishy cheeks/ears/bust, 4 KB FFT 5-vowel lip-sync, layered Adobe PSD export, standalone @mixel/live2d-player SDK (.mixel2d.zip + .livliv + PNGTuber), and MCP/CLI automated rig inspection & patching.
 ---
 
 # Mixel Live2D Studio Agent Skill

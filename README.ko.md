@@ -2,9 +2,10 @@
 
 # Mixel Toolbox — 오픈소스 무(無)SDK WebGL2 Live2D 스튜디오 · 3D 가상 방송룸 · 오디오 믹서 & 플레이어 SDK
 
-**단 한 장의 애니메이션 일러스트를 브라우저에서 60 FPS WebGL2 2.5D 버튜버(VTuber) 아바타로 변환하세요. 극장판 퀄리티의 3D 가상 방송 스튜디오 6종 + 2D×3D 림라이트 융합, 원클릭 하이패션 6벌 의상 교체, 4트랙 BGM/환경음/TTS 믹서, 100% 오프라인 6DoF ARKit 52 페이셜 트래킹, 4 KB FFT 5모음 립싱크, 레이어 분리 Adobe `.psd` 내보내기, 독립형 `@mixel/live2d-player` SDK 및 AI 에이전트 MCP 자동 리깅 검수까지 MIT 오픈소스로 제공합니다.**
+**단 한 장의 애니메이션 일러스트를 브라우저에서 60 FPS 47레이어 WebGL2 2.5D 버튜버(VTuber) 아바타로 변환하세요. 최상위 47레이어 2K 플래그십 「쿠로하 린」(한쪽 눈 9레이어 + 바스트/볼 소프트 물리 + 5벌 즉시 의상 교체), 극장판 퀄리티의 3D 가상 방송 스튜디오 6종 + 2D×3D 림라이트 융합, 4트랙 BGM/환경음/TTS 믹서, 100% 오프라인 6DoF ARKit 52 페이셜 트래킹, 4 KB FFT 5모음 립싱크, 레이어 분리 Adobe `.psd` 내보내기, 독립형 `@mixel/live2d-player` SDK 및 AI 에이전트 MCP 자동 리깅 검수까지 MIT 오픈소스로 제공합니다.**
 
 [![무료 온라인 체험](https://img.shields.io/badge/무료_온라인_체험-mixel.games%2Fko%2Ftools%2Flive2d-f5f0e6?style=for-the-badge&logo=sparkles&logoColor=141418&labelColor=d9b778)](https://mixel.games/ko/tools/live2d)
+[![47레이어 플래그십 쿠로하 린](https://img.shields.io/badge/47레이어_플래그십-쿠로하_린-a855f7?style=for-the-badge&logoColor=ffffff)](https://mixel.games/ko/tools/live2d/c/kuroha-rin)
 [![로그인 없이 체험](https://img.shields.io/badge/무로그인_데모-Mixel--Chan_2.0-45e0c8?style=for-the-badge&logoColor=141418)](https://mixel.games/ko/tools/live2d/c/mixel-chan)
 [![Mixel 크리에이터 툴박스](https://img.shields.io/badge/크리에이터_툴박스-mixel.games%2Fko%2Ftoolbox-18181f?style=for-the-badge&logoColor=f5f0e6)](https://mixel.games/ko/toolbox)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](./LICENSE)
@@ -20,7 +21,7 @@
 
 <p align="center">
   <a href="https://mixel.games/ko/tools/live2d">
-    <img src="./docs/studio-sakura-wardrobe.png" alt="Mixel Live2D Studio — 밤벚꽃 신사 3D 가상 방송룸과 사쿠라 후리소데 의상 Mixel-Chan 2.0" width="100%" />
+    <img src="./docs/studio-wardrobe-sakura.png" alt="Mixel Live2D Studio — 47레이어 2K 플래그십 쿠로하 린 (사쿠라 후리소데 × 밤벚꽃 신사 3D 가상 방송룸)" width="100%" />
   </a>
 </p>
 
@@ -32,8 +33,9 @@
 
 | 공식 링크 | 제공 기능 | 바로가기 |
 | :--- | :--- | :--- |
-| **Mixel Live2D Studio (웹 앱)** | 6종 3D 가상 방송룸, 6벌 즉시 의상 교체, 4트랙 BGM/TTS 보이스 믹서, AI 파츠 분리, PSD / H5 / OBS 내보내기 | **[mixel.games/ko/tools/live2d](https://mixel.games/ko/tools/live2d)** |
-| **Mixel-Chan 2.0 인터랙티브 카드** | 로그인 없이 34레이어 2K 무손실 공식 캐릭터의 볼 꼬집기·별눈·5모음 립싱크 체험 | **[mixel.games/ko/tools/live2d/c/mixel-chan](https://mixel.games/ko/tools/live2d/c/mixel-chan)** |
+| **Mixel Live2D Studio (웹 앱)** | 47레이어 플래그십, 6종 3D 가상 방송룸, 원클릭 의상 교체, 4트랙 BGM/TTS 보이스 믹서, AI 파츠 분리, PSD / H5 / OBS 내보내기 | **[mixel.games/ko/tools/live2d](https://mixel.games/ko/tools/live2d)** |
+| **쿠로하 린 · 47레이어 쇼케이스** | 로그인 없이 **47 활성 레이어(5벌 의상 포함 총 51레이어)** 2K 모델: 한쪽 눈 9레이어, 바스트/볼 소프트 물리, 5단 웨이브 헤어 & 5벌 코디 체험 | **[mixel.games/ko/tools/live2d/c/kuroha-rin](https://mixel.games/ko/tools/live2d/c/kuroha-rin)** |
+| **Mixel-Chan 2.0 인터랙티브 카드** | 로그인 없이 34레이어 2K 무손실 공식 캐릭터의 볼 꼬집기·별눈·6벌 코디·5모음 립싱크 체험 | **[mixel.games/ko/tools/live2d/c/mixel-chan](https://mixel.games/ko/tools/live2d/c/mixel-chan)** |
 | **Mixel-Chan · 고양이귀 클로즈업** | 물리 연동으로 쫑긋 움직이는 고양이귀, 볼 꼬집기 단계별 반응(`부끄럼 → 지토메 → 볼 부풀리기`) | **[mixel.games/ko/tools/live2d/c/mixel-chan-neko](https://mixel.games/ko/tools/live2d/c/mixel-chan-neko)** |
 | **Mixel 크리에이터 툴박스 허브** | Live2D 스튜디오, Pixel 픽셀 공방, AI 게임 공방, MCP / CLI 연동을 한곳에서 이용 | **[mixel.games/ko/toolbox](https://mixel.games/ko/toolbox)** |
 | **Mixel AI 게임 공방** | 자연어로 플레이 가능한 2D/3D 웹 게임을 만들고 `@mixel/live2d-player`를 바로 임베딩 | **[mixel.games/ko/create](https://mixel.games/ko/create)** |
@@ -46,8 +48,8 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/studio-cyber-room-3d.png" alt="사이버 네온 스튜디오 3D 가상 방송룸과 2D×3D 림라이트 융합" />
-      <p align="center"><strong>6종 극장판 3D 가상 방송 스튜디오 + 2D×3D 림라이트</strong><br/>실시간 6DoF 시차 카메라, 16밴드 음성 반응형 EQ, 3D 벚꽃잎, 노을 빛줄기, 창문 빗방울, 오로라 및 GPU 방향성 림라이트 자동 융합.</p>
+      <img src="./docs/studio-hero-kuroha.png" alt="47레이어 2K 플래그십 쿠로하 린과 사이버 네온 3D 가상 방송룸" />
+      <p align="center"><strong>47레이어 2K 플래그십 + 6종 극장판 3D 가상 방송룸</strong><br/>쿠로하 린(눈 9레이어, 바스트/볼 소프트 물리, 5단 웨이브 헤어)과 실시간 6DoF 시차 카메라 및 GPU 방향성 림라이트 융합.</p>
     </td>
     <td width="50%">
       <img src="./docs/studio-gothic-rainy-cafe.png" alt="비 오는 밤 재즈 카페와 미드나잇 고딕 로리타 의상" />
@@ -75,7 +77,8 @@
 - **2D×3D 환경광 & 방향성 림라이트 셰이더 (`webgl2Renderer.ts`)**: 머리카락·트윈테일·의상 외곽선이 현재 3D 룸의 광원 방향과 색온도를 자연스럽게 흡수하며, 흰자와 동공은 선명하게 보호합니다(OBS 크로마키 모드에서는 자동 비활성화).
 - **전경 방송 데스크 & OBS 실시간 동기화 (`ForegroundDeskOverlay.tsx` / `obsBroadcast.ts`)**: 테마에 맞춘 발광 방송 데스크·기계식 키보드·오디오 인터페이스 실루엣을 전경에 배치하고 OBS 출력 창과 실시간 동기화합니다.
 
-### 2. 6벌 하이패션 코디 갤러리 · 범용 실시간 염색 · 커스텀 스티커 소품
+### 2. Ultra 47레이어 NB3 아키텍처 · 멀티 코디 옷장 · 범용 실시간 염색
+- **쿠로하 린 · 47레이어 플래그십 (`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`)**: 정밀 **47레이어 2K 투명 WebP 모델**(추가 4벌 의상 포함 총 51레이어) — **한쪽 눈 9레이어**(스텐실 흰자·홍채·젤리 하이라이트·별눈·아래/위 속눈썹·쌍꺼풀·감은 눈·NB3 `^ ^` 웃는 눈), 6가지 모음 입 모양, 5단 웨이브 헤어 물리, `SoftParts` 바스트 소프트 물리, **5벌 원클릭 코디**(미드나잇 스트릿 / 니트×벨벳 코르셋 / 크림슨 고딕 / 사쿠라 후리소데 / 펄 아이돌) 탑재.
 - **Mixel-Chan 2.0 6벌 즉시 교체 의상**: **아카데미 스타라이트**, **사이버 네온 스트릿**, **사쿠라 후리소데**, **코지 로파이 니트**, **미드나잇 고딕 로리타**, **스타라이트 아이돌** 6벌 + 5종 보석 컬러렌즈(오드아이 포함).
 - **전 캐릭터 5채널 GPU HSL 실시간 염색 (`wardrobeSolver.ts`)**: 업로드한 캐릭터를 포함한 100% 모든 모델에서 `머리색 / 왼쪽 눈 / 오른쪽 눈(오드아이) / 의상 / 소품`을 60 FPS로 실시간 변경하고 룩북으로 저장할 수 있습니다.
 - **PNG/GIF 드래그 핀 소품 & AI 원클릭 의상 생성**: 머리 위·관자놀이·눈·몸통에 커스텀 소품을 고정하거나 AI로 새 의상/머리장식을 즉시 생성합니다.

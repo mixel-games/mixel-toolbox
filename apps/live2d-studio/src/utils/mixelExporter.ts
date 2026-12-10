@@ -62,6 +62,7 @@ export function buildObsOverlayUrl(opts: {
 }
 
 export function resolveShareSlugForModel(modelId: string): string | null {
+  if (modelId === 'preset-kuroha-rin') return 'kuroha-rin';
   if (modelId === 'preset-mixel-chan') return 'mixel-chan';
   if (modelId === 'preset-serena-lite') return 'serena-lite';
   return null;

@@ -810,6 +810,10 @@ const EN: StudioStrings = {
   alignmentWarningPrefix: 'Alignment drift',
 
   builtinModels: {
+    'preset-kuroha-rin': {
+      name: 'Kuroha Rin · 47L',
+      subtitle: '47-Layer 2K Flagship · 9-Layer Eyes / Soft Bust Physics / 5 Hourglass Outfits',
+    },
     'preset-mixel-chan': {
       name: 'Mixel-Chan 2.0',
       subtitle: '34-layer 2K Lossless · 4K Eyes / 5 Vowel Mouths / Split Hair Tips / Starry Eyes',
@@ -1353,6 +1357,10 @@ const ZH_CN: StudioStrings = {
   alignmentWarningPrefix: '对齐偏差',
 
   builtinModels: {
+    'preset-kuroha-rin': {
+      name: '黑羽凛音 · 47层旗舰',
+      subtitle: '47 层 2K 黄金沙漏旗舰 · 单眼 9 层 / 软体胸动物理 / 5 套秒换高定穿搭',
+    },
     'preset-mixel-chan': {
       name: 'Mixel-Chan 2.0 · 米可酱',
       subtitle: '34 层 2K 无损旗舰 · 4K 宝石眼 / 5 元音嘴型 / 双段发梢 / 手绘星芒眼',
@@ -1847,6 +1855,10 @@ const ZH_TW: StudioStrings = {
   doubleClickResetHint: '雙擊任意滑桿可快速重設',
   alignmentWarningPrefix: '對齊偏差',
   builtinModels: {
+    'preset-kuroha-rin': {
+      name: '黑羽凜音 · 47層旗艦',
+      subtitle: '47 層 2K 黃金沙漏旗艦 · 單眼 9 層 / 軟體胸動物理 / 5 套秒換高訂穿搭',
+    },
     'preset-mixel-chan': {
       name: 'Mixel-Chan 2.0 · 米可醬',
       subtitle: '34 層 2K 無損旗艦 · 4K 寶石眼 / 5 母音嘴型 / 雙段髮梢 / 手繪星芒眼',
@@ -2325,6 +2337,10 @@ const JA: StudioStrings = {
   alignmentWarningPrefix: '位置ずれ警告',
 
   builtinModels: {
+    'preset-kuroha-rin': {
+      name: '黒羽 凛音 · 47層',
+      subtitle: '47層 2K フラッグシップ · 片目9層 / バスト揺れ物理 / 5種クイック着せ替え',
+    },
     'preset-mixel-chan': {
       name: 'Mixel-Chan 2.0 · ミクセルちゃん',
       subtitle: '34層 2K ロスレス · 4K瞳 / 5母音口型 / 2段ツインテ物理 / 星芒アイ',
@@ -2820,6 +2836,10 @@ const KO: StudioStrings = {
   alignmentWarningPrefix: '정렬 편차',
 
   builtinModels: {
+    'preset-kuroha-rin': {
+      name: '쿠로하 린 · 47레이어',
+      subtitle: '47레이어 2K 플래그십 · 한쪽 눈 9레이어 / 바스트 소프트 물리 / 5종 코디',
+    },
     'preset-mixel-chan': {
       name: 'Mixel-Chan 2.0 · 믹셀쨩',
       subtitle: '34레이어 2K 무손실 · 4K 눈 / 5모음 입모양 / 2단 트윈테일 / 별빛 눈',

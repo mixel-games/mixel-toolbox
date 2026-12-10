@@ -2,9 +2,10 @@
 
 # Mixel Toolbox — オープンソース・SDK不要 WebGL2 Live2D 工房・3D配信部屋・音声ミキサー＆プレイヤー SDK
 
-**1枚のアニメ立ち絵をブラウザ上で 60 FPS の WebGL2 2.5D VTuber アバターへ。劇場版クオリティの 3D バーチャル配信部屋 6種＋2D×3D リムライト融合、ワンクリック高精細着せ替え 6コーデ、4トラック BGM/環境音/TTS ミキサー、完全オフライン 6DoF ARKit 52 顔トラッキング、4 KB FFT 5母音リップシンク、レイヤー分け Adobe `.psd` 出力、独立 `@mixel/live2d-player` SDK、AI Agent MCP 自動修正まで一式を MIT で公開。**
+**1枚のアニメ立ち絵をブラウザ上で 60 FPS の 47層 WebGL2 2.5D VTuber アバターへ。最上位 47層 2K フラッグシップ「黒羽 凛音」（片目9層分解＋バスト＆ほっぺソフト物理＋5種クイック着せ替え）、劇場版クオリティの 3D バーチャル配信部屋 6種＋2D×3D リムライト融合、4トラック BGM/環境音/TTS ミキサー、完全オフライン 6DoF ARKit 52 顔トラッキング、4 KB FFT 5母音リップシンク、レイヤー分け Adobe `.psd` 出力、独立 `@mixel/live2d-player` SDK、AI Agent MCP 自動修正まで一式を MIT で公開。**
 
 [![無料で今すぐ体験](https://img.shields.io/badge/無料で今すぐ体験-mixel.games%2Fja%2Ftools%2Flive2d-f5f0e6?style=for-the-badge&logo=sparkles&logoColor=141418&labelColor=d9b778)](https://mixel.games/ja/tools/live2d)
+[![47層フラッグシップ 黒羽凛音](https://img.shields.io/badge/47層フラッグシップ-黒羽_凛音-a855f7?style=for-the-badge&logoColor=ffffff)](https://mixel.games/ja/tools/live2d/c/kuroha-rin)
 [![ログイン不要デモ](https://img.shields.io/badge/ログイン不要デモ-Mixel--Chan_2.0-45e0c8?style=for-the-badge&logoColor=141418)](https://mixel.games/ja/tools/live2d/c/mixel-chan)
 [![Mixel 制作ツールボックス](https://img.shields.io/badge/ツールボックス-mixel.games%2Fja%2Ftoolbox-18181f?style=for-the-badge&logoColor=f5f0e6)](https://mixel.games/ja/toolbox)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](./LICENSE)
@@ -20,7 +21,7 @@
 
 <p align="center">
   <a href="https://mixel.games/ja/tools/live2d">
-    <img src="./docs/studio-sakura-wardrobe.png" alt="Mixel Live2D Studio — 夜桜の社 3D配信部屋と振袖着せ替え Mixel-Chan 2.0" width="100%" />
+    <img src="./docs/studio-wardrobe-sakura.png" alt="Mixel Live2D Studio — 47層2Kフラッグシップ 黒羽 凛音（緋桜振袖 × 夜桜の社 3D配信部屋）" width="100%" />
   </a>
 </p>
 
@@ -32,8 +33,9 @@
 
 | 公式リンク | 体験できる内容 | アクセス |
 | :--- | :--- | :--- |
-| **Mixel Live2D Studio（Web版）** | 6種類の 3D 配信部屋、6コーデ即席着せ替え、4トラック音声＆TTS演出台、AI パーツ分割、PSD / H5 / OBS 出力 | **[mixel.games/ja/tools/live2d](https://mixel.games/ja/tools/live2d)** |
-| **Mixel-Chan 2.0 展示カード** | ログイン不要で 34層 2K ロスレス公式キャラのぷにぷに頬つまみ・星目・5母音リップシンクを体験 | **[mixel.games/ja/tools/live2d/c/mixel-chan](https://mixel.games/ja/tools/live2d/c/mixel-chan)** |
+| **Mixel Live2D Studio（Web版）** | 47層フラッグシップ、6種類の 3D 配信部屋、ワンクリック着せ替え、4トラック音声＆TTS演出台、AI パーツ分割、PSD / H5 / OBS 出力 | **[mixel.games/ja/tools/live2d](https://mixel.games/ja/tools/live2d)** |
+| **黒羽 凛音 · 47層展示カード** | ログイン不要で **47層（5種衣装含め全51層）** 2K モデル：片目9層分解、バスト＆ほっぺソフト物理、5段ロングウェーブ髪＆5種衣装を体験 | **[mixel.games/ja/tools/live2d/c/kuroha-rin](https://mixel.games/ja/tools/live2d/c/kuroha-rin)** |
+| **Mixel-Chan 2.0 展示カード** | ログイン不要で 34層 2K ロスレス公式キャラのぷにぷに頬つまみ・星目・6コーデ・5母音リップシンクを体験 | **[mixel.games/ja/tools/live2d/c/mixel-chan](https://mixel.games/ja/tools/live2d/c/mixel-chan)** |
 | **Mixel-Chan・猫耳クローズアップ** | 物理揺れ＆ランダムにピクッと動く猫耳、頬つまみで `照れ → ジト目 → ぷく顔` へ変化する近景モード | **[mixel.games/ja/tools/live2d/c/mixel-chan-neko](https://mixel.games/ja/tools/live2d/c/mixel-chan-neko)** |
 | **Mixel 制作ツールボックス** | Live2D 工房・Pixel ドット絵工房・AI ゲーム工房・MCP / CLI 連携を一元管理 | **[mixel.games/ja/toolbox](https://mixel.games/ja/toolbox)** |
 | **Mixel AI ゲーム工房** | 自然言語から遊べる 2D/3D ブラウザゲームを生成し、`@mixel/live2d-player` を直接組み込み | **[mixel.games/ja/create](https://mixel.games/ja/create)** |
@@ -46,8 +48,8 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/studio-cyber-room-3d.png" alt="サイバー配信部屋 3D背景と 2D×3D リムライト融合" />
-      <p align="center"><strong>劇場版クオリティ 3D 配信部屋 6種＋2D×3D リムライト融合</strong><br/>6DoF 視差カメラ、音声連動 16バンド EQ、舞い散る桜吹雪、夕陽の光芒、窓の雨粒、オーロラと GPU 輪郭逆光ライティングをリアルタイム合成。</p>
+      <img src="./docs/studio-hero-kuroha.png" alt="47層2Kフラッグシップ 黒羽 凛音とサイバー配信部屋 3D背景" />
+      <p align="center"><strong>47層 2K フラッグシップ＋劇場版 3D 配信部屋 6種</strong><br/>黒羽 凛音（片目9層・バスト揺れ＆ほっぺソフト物理・5段ロングウェーブ髪）に 6DoF 視差カメラと GPU 輪郭逆光ライティングをリアルタイム合成。</p>
     </td>
     <td width="50%">
       <img src="./docs/studio-gothic-rainy-cafe.png" alt="雨夜のジャズ喫茶とゴシックロリータ衣装" />
@@ -75,7 +77,8 @@
 - **2D×3D 環境色＆リムライト融合（`webgl2Renderer.ts`）**：髪・ツインテール・衣装の輪郭が現在の 3D 部屋の光源方向と色温度を自動吸収し、白目や瞳の透明感を損なわず自然に馴染ませます（OBS 緑幕時は自動オフ）。
 - **手前配信デスク＆OBS リアルタイム同期（`ForegroundDeskOverlay.tsx` / `obsBroadcast.ts`）**：テーマ連動の配信デスク（キーボード・マウス・オーディオインターフェース）を前面に配置し、OBS 出力ウィンドウへそのまま同期。
 
-### 2. 6コーデ高精細着せ替え・全キャラ汎用カラー変更・ピン留め小道具
+### 2. Ultra 47層 NB3 分解設計・高精細着せ替えギャラリー・全キャラ汎用カラー変更
+- **黒羽 凛音 · 47層フラッグシップ（`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`）**：**47枚の 2K 透過 WebP レイヤー**（追加4衣装を含め全51層）——**片目9層**（白目ステンシル・虹彩・アイゼリーハイライト・星目・下まつ毛・上まつ毛カーテン・二重線・閉じ目・NB3 `^ ^` 笑顔目）、6母音マウス、5段ウェーブ髪物理、`SoftParts` バスト揺れ物理、**5種クイック着せ替え**（ミッドナイトストリート / ニット×ベルベットコルセット / 真紅ゴシック / 緋桜振袖 / パールアイドル）を収録。
 - **Mixel-Chan 2.0 ビジュアル着せ替えギャラリー**：**星輝学園制服**、**サイバーネオン**、**緋桜振袖**、**ぬくもりニット**、**真夜中の薔薇ゴシック**、**星穹アイドルドレス**の 6コーデと 5種類の宝石カラコン（オッドアイ含む）を収録。
 - **全キャラ対応 5チャンネル GPU HSL 染色（`wardrobeSolver.ts`）**：自作アップロードモデルでも `髪 / 左瞳 / 右瞳 / 衣装 / アクセ` を 60 FPS で自在にカラー変更＆ルックブック保存可能。
 - **PNG/GIF 小道具ピン留め＆AI ワンクリック衣装生成**：頭頂・こめかみ・目元・体へ自由に小道具をピン留めでき、プロンプトから新しい衣装やケモ耳を AI 生成して追加可能。

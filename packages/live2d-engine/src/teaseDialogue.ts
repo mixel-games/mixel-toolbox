@@ -21,7 +21,7 @@ export type HostedAnimeVoiceId =
   | 'cozy_whisper_ja';
 
 export interface CharacterVoiceProfile {
-  modelKey: 'mixel-chan' | 'serena-lite' | 'default';
+  modelKey: 'kuroha-rin' | 'mixel-chan' | 'serena-lite' | 'default';
   defaultLang: 'ja-JP';
   hostedVoiceId: HostedAnimeVoiceId;
   browserPitch: number;
@@ -45,7 +45,17 @@ export interface TeaseLine {
   };
 }
 
-export const CHARACTER_VOICE_PROFILES: Record<'mixel-chan' | 'serena-lite' | 'default', CharacterVoiceProfile> = {
+export const CHARACTER_VOICE_PROFILES: Record<'kuroha-rin' | 'mixel-chan' | 'serena-lite' | 'default', CharacterVoiceProfile> = {
+  'kuroha-rin': {
+    modelKey: 'kuroha-rin',
+    defaultLang: 'ja-JP',
+    hostedVoiceId: 'mixel_cute_ja',
+    browserPitch: 1.14,
+    browserRate: 1.01,
+    personaNameEn: 'Kuroha Rin · Sweet Alluring (JA)',
+    personaNameZh: '黑羽凛音 · 甜酷纯欲日语',
+    personaNameJa: '黒羽凛音 · 小悪魔甘えボイス',
+  },
   'mixel-chan': {
     modelKey: 'mixel-chan',
     defaultLang: 'ja-JP',
@@ -80,6 +90,7 @@ export const CHARACTER_VOICE_PROFILES: Record<'mixel-chan' | 'serena-lite' | 'de
 
 export function resolveVoiceProfileForModel(modelId: string): CharacterVoiceProfile {
   const key = (modelId || '').toLowerCase();
+  if (key.includes('kuroha')) return CHARACTER_VOICE_PROFILES['kuroha-rin'];
   if (key.includes('serena')) return CHARACTER_VOICE_PROFILES['serena-lite'];
   if (key.includes('mixel')) return CHARACTER_VOICE_PROFILES['mixel-chan'];
   return CHARACTER_VOICE_PROFILES.default;
@@ -412,8 +423,134 @@ const SERENA_LINES: Record<TeaseZone, TeaseLine[]> = {
   ],
 };
 
+const KUROHA_RIN_LINES: Record<TeaseZone, TeaseLine[]> = {
+  intro_greeting: [
+    {
+      id: 'kr_intro_1',
+      jaScript: '[happy][tilt] こんばんはっ♪ 黒羽凛音だよ〜！ねぇねぇ、今夜は私とずっと一緒におしゃべりしてくれる？',
+      subtitles: {
+        en: "Good evening♪ I'm Kuroha Rin~! Hey, will you stay and keep me company all night?",
+        'zh-CN': '晚上好呀♪ 我是黑羽凛音哦~！呐呐，今晚要一直留下来陪我聊天吗？',
+        'zh-TW': '晚上好呀♪ 我是黑羽凜音喔~！吶吶，今晚要一直留下來陪我聊天嗎？',
+        ja: 'こんばんはっ♪ 黒羽凛音だよ〜！ねぇねぇ、今夜は私とずっと一緒におしゃべりしてくれる？',
+        ko: '안녕♪ 쿠로하 린이야~! 있잖아, 오늘 밤 계속 나랑 같이 놀아줄 거지?',
+      },
+    },
+    {
+      id: 'kr_intro_2',
+      jaScript: '[wink][bow] ふふっ、やっと見つけてくれたね？いろんな衣装も用意してるから、好きなコーデに着せ替えてみて♪',
+      subtitles: {
+        en: 'Hehe, you finally found me? I prepared five outfits too — try dressing me in your favorite♪',
+        'zh-CN': '呼呼，终于找到我啦？我还准备了五套不同风格的穿搭哦，快给我换上看看吧♪',
+        'zh-TW': '呼呼，終於找到我啦？我還準備了五套不同風格的穿搭喔，快給我換上看看吧♪',
+        ja: 'ふふっ、やっと見つけてくれたね？いろんな衣装も用意してるから、好きなコーデに着せ替えてみて♪',
+        ko: '후후, 드디어 찾아줬네? 5가지 의상도 준비해 뒀으니까 마음에 드는 걸로 갈아입혀 봐♪',
+      },
+    },
+  ],
+  head_pat: [
+    {
+      id: 'kr_pat_1',
+      jaScript: '[happy][tilt] んふふっ…リボンが揺れちゃうよ？でも、キミの手あったかくて好きかも♪',
+      subtitles: {
+        en: 'Mfufu... my ribbon is bouncing! Though I think I like how warm your hand feels♪',
+        'zh-CN': '嗯呼呼…蝴蝶结都被你揉得晃起来啦？不过，你的手暖暖的好舒服♪',
+        'zh-TW': '嗯呼呼…蝴蝶結都被你揉得晃起來啦？不過，你的手暖暖的好舒服♪',
+        ja: 'んふふっ…リボンが揺れちゃうよ？でも、キミの手あったかくて好きかも♪',
+        ko: '음후후… 리본이 흔들리잖아? 그래도 네 손 따뜻해서 좋아♪',
+      },
+    },
+    {
+      id: 'kr_pat_2',
+      jaScript: '[blush][nod] もぉ…そんな優しく頭なでられたら、甘えたくなっちゃうじゃん。責任とってよね？',
+      subtitles: {
+        en: "Geez... pat me that gently and I'll get spoiled. You'll take responsibility, right?",
+        'zh-CN': '真是的…这么温柔地摸头，人家会忍不住想撒娇的啦。要负责哦？',
+        'zh-TW': '真是的…這麼溫柔地摸頭，人家會忍不住想撒嬌的啦。要負責喔？',
+        ja: 'もぉ…そんな優しく頭なでられたら、甘えたくなっちゃうじゃん。責任とってよね？',
+        ko: '정말… 그렇게 다정하게 쓰다듬으면 응석 부리고 싶어지잖아. 책임질 거지?',
+      },
+    },
+  ],
+  cheek_pinch: [
+    {
+      id: 'kr_pinch_1',
+      jaScript: '[blush] ふにゃっ…！ほっぺ引っ張らないでよぉ〜、そんなにぷにぷにして楽しいの？',
+      subtitles: {
+        en: "Funya...! Don't stretch my cheeks~ Is squishing me really that fun?",
+        'zh-CN': '呜哇…！别老是捏人家脸颊啦~ 捏起来真的那么好玩吗？',
+        'zh-TW': '嗚哇…！別老是捏人家臉頰啦~ 捏起來真的那麼好玩嗎？',
+        ja: 'ふにゃっ…！ほっぺ引っ張らないでよぉ〜、そんなにぷにぷにして楽しいの？',
+        ko: '후냐악…! 볼 잡아당기지 마아~ 그렇게 말랑거리는 게 재밌어?',
+      },
+    },
+    {
+      id: 'kr_pinch_2',
+      jaScript: '[giggle] やだっ、くすぐったいよ〜♪ もう一回やったら、今度は私からやり返しちゃうからね？',
+      subtitles: {
+        en: "No fair, that tickles~♪ Do it one more time and I'm teasing you right back!",
+        'zh-CN': '讨厌啦，好痒哦~♪ 再捏一次的话，下次换我欺负回来咯？',
+        'zh-TW': '討厭啦，好癢喔~♪ 再捏一次的話，下次換我欺負回來囉？',
+        ja: 'やだっ、くすぐったいよ〜♪ もう一回やったら、今度は私からやり返しちゃうからね？',
+        ko: '싫어, 간지럽잖아~♪ 한 번만 더 하면 이번엔 내가 복수할 거야?',
+      },
+    },
+  ],
+  cheek_jito: [
+    {
+      id: 'kr_jito_1',
+      jaScript: '[smug] じーっ…またイタズラしようとしてる顔してる。バレてるんだからね？',
+      subtitles: {
+        en: 'Staaare... That is definitely the face of someone plotting mischief. Busted.',
+        'zh-CN': '盯——…你一脸又想搞恶作剧的表情，早就被我看穿了哦？',
+        'zh-TW': '盯——…你一臉又想搞惡作劇的表情，早就被我看穿了喔？',
+        ja: 'じーっ…またイタズラしようとしてる顔してる。バレてるんだからね？',
+        ko: '지이이… 또 장난칠 생각이지? 다 들켰거든?',
+      },
+    },
+  ],
+  cheek_puffed: [
+    {
+      id: 'kr_puff_1',
+      jaScript: '[angry] むぅ〜っ！いじわるばっかりするなら、もう知らないんだからっ！…ほら、早く謝って？',
+      subtitles: {
+        en: "Mmph~! Keep teasing me like that and I'll ignore you! ...Come on, apologize already?",
+        'zh-CN': '哼~！老是欺负人家的话，我就不理你了啦！…快点哄哄我嘛？',
+        'zh-TW': '哼~！老是欺負人家的話，我就不理你了啦！…快點哄哄我嘛？',
+        ja: 'むぅ〜っ！いじわるばっかりするなら、もう知らないんだからっ！…ほら、早く謝って？',
+        ko: '흥~! 자꾸 괴롭히면 진짜 삐질 거야! …얼른 사과해!',
+      },
+    },
+  ],
+  body_tease: [
+    {
+      id: 'kr_body_1',
+      jaScript: '[blush][hop] きゃっ…！ちょ、ちょっと今のどこ触ったの！？ドキッとするから反則だよぉ…',
+      subtitles: {
+        en: 'Kya...! H-hey, where did you just poke?! My heart skipped a beat, totally unfair...',
+        'zh-CN': '呀…！等、等等你刚才戳哪里啦！？心跳一下子漏了一拍，太犯规了啦…',
+        'zh-TW': '呀…！等、等等你剛才戳哪裡啦！？心跳一下子漏了一拍，太犯規了啦…',
+        ja: 'きゃっ…！ちょ、ちょっと今のどこ触ったの！？ドキッとするから反則だよぉ…',
+        ko: '꺄악…! 자, 잠깐 방금 어디 찔렀어!? 심장 쿵했잖아 반칙이야…',
+      },
+    },
+    {
+      id: 'kr_body_2',
+      jaScript: '[wink][tilt] ふふっ、このコーデ似合ってるでしょ？もっと近くで見てもいいんだよ〜♪',
+      subtitles: {
+        en: "Hehe, this outfit looks good on me, right? You're allowed to look a little closer~♪",
+        'zh-CN': '呼呼，这身穿搭很衬我吧？其实…再凑近一点看也可以哦~♪',
+        'zh-TW': '呼呼，這身穿搭很襯我吧？其實…再湊近一點看也可以喔~♪',
+        ja: 'ふふっ、このコーデ似合ってるでしょ？もっと近くで見てもいいんだよ〜♪',
+        ko: '후후, 이 코디 잘 어울리지? 조금 더 가까이서 봐도 괜찮아~♪',
+      },
+    },
+  ],
+};
+
 export function getTeasePool(modelId: string, zone: TeaseZone): TeaseLine[] {
   const key = (modelId || '').toLowerCase();
+  if (key.includes('kuroha')) return KUROHA_RIN_LINES[zone];
   if (key.includes('serena')) return SERENA_LINES[zone];
   return MIXEL_CHAN_LINES[zone];
 }
