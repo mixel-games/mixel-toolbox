@@ -70,7 +70,7 @@ import {
   type WardrobeState,
 } from '@mixel/live2d-engine';
 import { postProcessExtractedPartInBrowser } from '@mixel/live2d-creator';
-import { BUILTIN_PRESET_MODELS, isBuiltinPresetId, PRESET_KUROHA_RIN } from './data/builtinModels';
+import { BUILTIN_PRESET_MODELS, isBuiltinPresetId, PRESET_HIZUKI_SAYA } from './data/builtinModels';
 import {
   DEFAULT_STUDIO_LOCALE,
   fmt,
@@ -129,6 +129,9 @@ const VALID_STICKER_IDS = new Set<StageStickerId>([
 function resolvePresetByQuery(raw: string | null): AvatarModel | null {
   if (!raw) return null;
   const key = raw.trim().toLowerCase();
+  if (key === 'hizuki-saya' || key === 'preset-hizuki-saya' || key === 'saya' || key === 'hizuki') {
+    return BUILTIN_PRESET_MODELS.find((m) => m.id === 'preset-hizuki-saya') || null;
+  }
   if (key === 'kuroha-rin' || key === 'preset-kuroha-rin' || key === 'kuroha') {
     return BUILTIN_PRESET_MODELS.find((m) => m.id === 'preset-kuroha-rin') || null;
   }
@@ -175,7 +178,7 @@ export function App() {
   }, []);
 
   const initialModel = useMemo(
-    () => resolvePresetByQuery(urlOpts.modelParam) || PRESET_KUROHA_RIN,
+    () => resolvePresetByQuery(urlOpts.modelParam) || PRESET_HIZUKI_SAYA,
     [urlOpts.modelParam]
   );
 

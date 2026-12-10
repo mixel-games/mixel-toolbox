@@ -285,9 +285,9 @@ test('Asymmetric blink envelope guarantees full 0.0 hold and elastic reopen', ()
   assert.equal(hitZero, true, 'Blink director must reach exact 0.0 during full-closed hold');
 });
 
-test('16 expression presets, intensity scaling, 12 motions, and head-pat physics remain well-bounded', () => {
+test('16 expression presets, intensity scaling, 16 motions (incl. S-curve choreography), and BustPhysics V2 remain well-bounded', () => {
   assert.equal(EXPRESSION_PRESETS.length, 16);
-  assert.equal(MOTION_PRESETS.length, 12);
+  assert.equal(MOTION_PRESETS.length, 16);
   assert.ok(SHOWREEL_PRESETS.length >= 4);
 
   for (const preset of EXPRESSION_PRESETS) {
@@ -310,6 +310,14 @@ test('16 expression presets, intensity scaling, 12 motions, and head-pat physics
   triggerHeadPatImpulse(solver.state, 0.8);
   stepPhysicsSolver(solver, DEFAULT_RIG_PARAMS, 0.016, true);
   assert.ok(Number.isFinite(solver.state.bounce.offsetY));
+
+  // BustPhysics V2: breathing inhale lifts smoothly upward (-y) and head-only micro-yaw produces zero bust X wobble
+  const bustSolver = createPhysicsSolver();
+  for (let i = 0; i < 30; i++) {
+    stepPhysicsSolver(bustSolver, { ...DEFAULT_RIG_PARAMS, breath: 1.0, angleX: i % 2 === 0 ? 4 : -4 }, 0.016, true);
+  }
+  assert.ok(bustSolver.state.bust.offsetY < 0, 'BustPhysics V2 inhale must lift upward (-y)');
+  assert.ok(Math.abs(bustSolver.state.bust.offsetX) < 0.001, 'BustPhysics V2 must not jitter from head-only micro-yaw');
 });
 
 test('LobeHub manifest.json converter preserves 2K bounds, hair tips, 5 mouth patches, and eye stencil', () => {

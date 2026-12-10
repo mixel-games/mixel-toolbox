@@ -33,14 +33,15 @@ export const DEFAULT_RIG_PARAMS: RigParams = {
   bodyAngleX: 0,
   bodyAngleY: 0,
   bodyAngleZ: 0,
+  hipSway: 0,
   armL: 0,
   armR: 0,
   breath: 0,
   physicsStrength: 1.0,
-  bustPhysics: 0.35,
-  hairPhysics: 0.7,
+  bustPhysics: 0.48,
+  hairPhysics: 0.78,
   eyeJellyIntensity: 1.0,
-  wind: 0.32,
+  wind: 0.36,
 };
 
 /** Neutral baseline for every expression-controlled channel so switching expressions never leaks stale offsets. */
@@ -566,6 +567,10 @@ export const MOTION_PRESETS: MotionPreset[] = [
   { id: 'breeze', label: 'Wind Gust', sublabel: 'Hair Sway', category: 'ambient', durationMs: 2900 },
   { id: 'sigh', label: 'Deep Sigh', sublabel: 'Exhale', category: 'ambient', durationMs: 2600 },
   { id: 'look_around', label: 'Scan Stage', sublabel: 'Eye Lead', category: 'ambient', durationMs: 2950 },
+  { id: 'hip_sway_groove', label: 'Hip Sway Dance', sublabel: 'S-Curve', category: 'expressive', durationMs: 3400 },
+  { id: 'shy_peek', label: 'Shy Peek', sublabel: 'Lean In', category: 'expressive', durationMs: 2800 },
+  { id: 'runway_turn', label: 'Runway Glance', sublabel: '3/4 Turn', category: 'social', durationMs: 3200 },
+  { id: 'wind_bloom', label: 'Breeze Bloom', sublabel: 'Skirt & Hair', category: 'ambient', durationMs: 3500 },
 ];
 
 export interface ShowreelCue {

@@ -2,10 +2,11 @@
 
 # Mixel Toolbox — Open-Source Zero-SDK WebGL2 Live2D Studio, 3D VTuber Rooms, Voice Mixer & Player SDK
 
-**Turn any single anime illustration into a 60 FPS 47-layer WebGL2 2.5D VTuber avatar in your browser — featuring our flagship 47-layer 2K rig (9 layers per eye + SoftParts bust & cheek physics + 5 instant-swap hourglass outfits), 6 cinematic 3D virtual streaming rooms with 2D×3D rim-light harmonization, 4-track Web Audio BGM/TTS/SFX mixer, 6DoF offline ARKit 52 face tracking, 4 KB FFT 5-vowel lip-sync, layered Adobe PSD export, standalone `@mixel/live2d-player` SDK, and Agent MCP auto-refining.**
+**Turn any single anime illustration into a 60 FPS 48-layer WebGL2 2.5D VTuber avatar in your browser — featuring our #1 full-body flagship Hizuki Saya · 48L (layered billowing crimson plaid skirt `SkirtBillow V2`, toggleable rose-gold glasses, S-curve contrapposto hip sway, weighty `BustPhysics V2`, dual Open-Sway/Behind-Back arm poses & 16 choreography motions) + Kuroha Rin · 47L (9 layers/eye + 5 instant-swap outfits), 6 cinematic 3D virtual streaming rooms with 2D×3D rim-light harmonization, 4-track Web Audio BGM/TTS/SFX mixer, 6DoF offline ARKit 52 face tracking, 4 KB FFT 5-vowel lip-sync, layered Adobe PSD export, standalone `@mixel/live2d-player` SDK, and Agent MCP auto-refining.**
 
 [![Try Online Free](https://img.shields.io/badge/Try_Online_Free-mixel.games%2Ftools%2Flive2d-f5f0e6?style=for-the-badge&logo=sparkles&logoColor=141418&labelColor=d9b778)](https://mixel.games/tools/live2d)
-[![47-Layer Flagship Demo](https://img.shields.io/badge/47--Layer_Flagship-Kuroha_Rin-a855f7?style=for-the-badge&logoColor=ffffff)](https://mixel.games/tools/live2d/c/kuroha-rin)
+[![48-Layer Flagship Hizuki Saya](https://img.shields.io/badge/48--Layer_Flagship-Hizuki_Saya-e11d48?style=for-the-badge&logoColor=ffffff)](https://mixel.games/tools/live2d/c/hizuki-saya)
+[![47-Layer Flagship Kuroha Rin](https://img.shields.io/badge/47--Layer_Flagship-Kuroha_Rin-a855f7?style=for-the-badge&logoColor=ffffff)](https://mixel.games/tools/live2d/c/kuroha-rin)
 [![Mixel-Chan 2.0 Card](https://img.shields.io/badge/Zero--Login_Demo-Mixel--Chan_2.0-45e0c8?style=for-the-badge&logoColor=141418)](https://mixel.games/tools/live2d/c/mixel-chan)
 [![Mixel Creator Toolbox](https://img.shields.io/badge/Creator_Toolbox-mixel.games%2Ftoolbox-18181f?style=for-the-badge&logoColor=f5f0e6)](https://mixel.games/toolbox)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](./LICENSE)
@@ -21,7 +22,7 @@
 
 <p align="center">
   <a href="https://mixel.games/tools/live2d">
-    <img src="./docs/studio-wardrobe-sakura.png" alt="Mixel Live2D Studio — Kuroha Rin 47-Layer 2K Flagship in Crimson Sakura Furisode inside Sakura Night Shrine 3D Studio" width="100%" />
+    <img src="./docs/studio-hero-saya.png" alt="Mixel Live2D Studio — Hizuki Saya 48-Layer Full-Body 2K Flagship with SkirtBillow V2, S-Curve Hip Sway, Toggleable Rose-Gold Glasses & Behind-Back Pose" width="100%" />
   </a>
 </p>
 
@@ -33,8 +34,9 @@ Launch **Mixel Live2D Studio** or play with zero-login interactive character car
 
 | Destination | What You Can Do | Link |
 | :--- | :--- | :--- |
-| **Mixel Live2D Studio (Live App)** | 47-layer 2K flagship rig, 6 cinematic 3D streaming rooms, instant couture dress-up, 4-track BGM/TTS voice mixer, AI auto-rigging, PSD / H5 / OBS export | **[mixel.games/tools/live2d](https://mixel.games/tools/live2d)** |
-| **Kuroha Rin · 47L Flagship Card** | Zero-login **47 active layers (51 total)** 2K rig: **9 layers per eye**, SoftParts bust & cheek bounce, 5-stage cascading hair waves & 5 instant-swap hourglass outfits | **[mixel.games/tools/live2d/c/kuroha-rin](https://mixel.games/tools/live2d/c/kuroha-rin)** |
+| **Mixel Live2D Studio (Live App)** | 48-layer full-body flagship, `SkirtBillow V2` + S-Curve hip sway, 6 cinematic 3D rooms, instant couture dress-up, 4-track BGM/TTS mixer, AI auto-rigging, PSD / H5 / OBS export | **[mixel.games/tools/live2d](https://mixel.games/tools/live2d)** |
+| **Hizuki Saya · 48L Full-Body Card** | Zero-login **48 active layers (51 total)** tall hourglass flagship: layered front+back billowing crimson plaid skirt over amodal thighs, 1-click toggleable rose-gold glasses, weighty `BustPhysics V2`, S-curve hip sway & dual Open-Sway/Behind-Back arm poses | **[mixel.games/tools/live2d/c/hizuki-saya](https://mixel.games/tools/live2d/c/hizuki-saya)** |
+| **Kuroha Rin · 47L Flagship Card** | Zero-login **47 active layers (51 total)** 2K rig: **9 layers per eye**, `BustPhysics V2`, 5-stage cascading hair waves & 5 instant-swap hourglass outfits | **[mixel.games/tools/live2d/c/kuroha-rin](https://mixel.games/tools/live2d/c/kuroha-rin)** |
 | **Mixel-Chan 2.0 Interactive Card** | Zero-login 34-layer 2K WebGL2 mascot with 4K-equivalent Stencil eyes, 5-vowel lip-sync, 6 outfits & elastic cheek pinching | **[mixel.games/tools/live2d/c/mixel-chan](https://mixel.games/tools/live2d/c/mixel-chan)** |
 | **Mixel-Chan · Cat-Ear Cut** | Close-up tactile playground with physics-driven twitching cat ears, live stage stickers & escalating `shy → jitome → puffed` reactions | **[mixel.games/tools/live2d/c/mixel-chan-neko](https://mixel.games/tools/live2d/c/mixel-chan-neko)** |
 | **Mixel Creator Toolbox Hub** | Access Live2D Studio, Pixel Workbench, AI Game Workshop, Agent/MCP CLI, and HTML5 Uploader in one hub | **[mixel.games/toolbox](https://mixel.games/toolbox)** |
@@ -48,8 +50,8 @@ Launch **Mixel Live2D Studio** or play with zero-login interactive character car
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/studio-hero-kuroha.png" alt="Kuroha Rin 47-Layer 2K Flagship inside Cyber Neon Studio 3D Virtual Room" />
-      <p align="center"><strong>47-Layer 2K Flagship + 6 Theatrical 3D Virtual Rooms</strong><br/>Kuroha Rin (9 layers/eye, SoftParts bust & cheek physics, 5-stage cascading hair) inside painted anime 3D rooms with 6DoF parallax & GPU rim-light blending.</p>
+      <img src="./docs/studio-saya-closeup.png" alt="Hizuki Saya 48-Layer 2K Closeup with Toggleable Rose-Gold Glasses and 9-Layer Crimson-Rose Eyes" />
+      <p align="center"><strong>Hizuki Saya · 48L Full-Body Flagship &amp; SkirtBillow V2</strong><br/>Tall hourglass silhouette with layered front+back billowing plaid skirt over amodal thighs, 1-click toggleable rose-gold glasses, S-curve hip sway, weighty <code>BustPhysics V2</code> &amp; dual arm poses.</p>
     </td>
     <td width="50%">
       <img src="./docs/studio-gothic-rainy-cafe.png" alt="Midnight Rose Gothic Lolita inside Rainy Midnight Cafe 3D Studio" />
@@ -78,8 +80,9 @@ Launch **Mixel Live2D Studio** or play with zero-login interactive character car
 - **2D×3D Directional Rim-Light Shader (`webgl2Renderer.ts`)**: Outer silhouette layers (hair, twin-tails, outfits, face rim) dynamically absorb each 3D room's light direction and color temperature while preserving crisp eye whites & pupils (auto-disabled on OBS chroma key).
 - **Foreground Streaming Desk Overlay (`ForegroundDeskOverlay.tsx`)**: Theme-matched broadcast desk at `z-[13]` with glowing trim, keyboard, mouse, and audio deck — mirrored live to OBS via `obsBroadcast.ts`.
 
-### 2. Ultra 47-Layer NB3 Architecture, Multi-Outfit Couture Wardrobes & Universal Live Recolor
-- **Kuroha Rin · 47L Flagship (`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`)**: True **47-layer 2K transparent WebP rig** (`51` total layers including 4 extra full outfits) — **9 layers per eye** (Stencil sclera, inpainted iris, Eye Jelly specular, starry sparkle, lower/upper lashes, eyelid crease, resting closed lid, NB3 `^ ^` smile arc), 6 vowel/expression mouths, 5-stage cascading back hair, 7-layer body + `SoftParts` bust bounce, and **5 pixel-locked hourglass outfits** (`Midnight Streetwear`, `Cream Knit × Velvet Corset`, `Crimson Velvet Gothic`, `Crimson Sakura Furisode`, `Pearl Celestial Idol`).
+### 2. Ultra 48-Layer Full-Body Architecture, SkirtBillow V2, BustPhysics V2 & Couture Wardrobes
+- **Hizuki Saya · 48L Full-Body Flagship (`builtinModels.ts` + `webgl2Renderer.ts`)**: Crown **48-layer 2K transparent WebP rig** (`51` total layers) featuring **layered front + back billowing plaid micro-skirt** over amodally extended sheer-black thighs (`SkirtBillow V2` multi-pleat traveling wave + asymmetric fan-flare + zero gap), **1-click toggleable rose-gold glasses**, **3-Zone S-Curve Contrapposto Hip Sway Wave**, **2-joint FK arm lag** with switchable `Open Sway` / `Behind Back` arm poses, **16 procedural choreography motions** (`Hip Sway Dance`, `Shy Peek`, `Runway Turn`, `Breeze Bloom`), and **unified 2× sub-stepped `BustPhysics V2`** (smooth breath-driven ribcage heave & torso inertia, zero head-jitter).
+- **Kuroha Rin · 47L Flagship (`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`)**: True **47-layer 2K transparent WebP rig** (`51` total layers including 4 extra full outfits) — **9 layers per eye** (Stencil sclera, inpainted iris, Eye Jelly specular, starry sparkle, lower/upper lashes, eyelid crease, resting closed lid, NB3 `^ ^` smile arc), 6 vowel/expression mouths, 5-stage cascading back hair, `BustPhysics V2`, and **5 pixel-locked hourglass outfits** (`Midnight Streetwear`, `Cream Knit × Velvet Corset`, `Crimson Velvet Gothic`, `Crimson Sakura Furisode`, `Pearl Celestial Idol`).
 - **Mixel-Chan 2.0 Visual Couture Gallery**: 6 pixel-locked instant-swap outfits (`Academy Starlight`, `Cyber Neon Street`, `Sakura Furisode`, `Cozy Lo-fi Knit`, `Midnight Gothic`, `Starlight Idol`) + 5 gem eye contacts/heterochromia — clicking any outfit automatically syncs its matching 3D virtual studio & lighting.
 - **Universal 5-Channel GPU HSL Recolor (`wardrobeSolver.ts`)**: Works on **100% of models** (presets & user uploads) — independently recolor `Hair`, `Left Eye`, `Right Eye (Heterochromia!)`, `Outfit`, and `Accents`, plus 6 one-click studio palettes and Saved Looks.
 - **Drag-to-Pin Custom PNG/GIF Props & AI 1-Click Outfit Swap (`CustomPropsOverlay.tsx`)**: Pin custom PNG/GIF props to `head_top`, `temple_l/r`, `eyes`, `body`, or `stage`, or generate new outfits/headwear directly via AI.

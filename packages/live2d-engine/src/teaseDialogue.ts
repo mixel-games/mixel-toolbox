@@ -21,7 +21,7 @@ export type HostedAnimeVoiceId =
   | 'cozy_whisper_ja';
 
 export interface CharacterVoiceProfile {
-  modelKey: 'kuroha-rin' | 'mixel-chan' | 'serena-lite' | 'default';
+  modelKey: 'hizuki-saya' | 'kuroha-rin' | 'mixel-chan' | 'serena-lite' | 'default';
   defaultLang: 'ja-JP';
   hostedVoiceId: HostedAnimeVoiceId;
   browserPitch: number;
@@ -45,7 +45,17 @@ export interface TeaseLine {
   };
 }
 
-export const CHARACTER_VOICE_PROFILES: Record<'kuroha-rin' | 'mixel-chan' | 'serena-lite' | 'default', CharacterVoiceProfile> = {
+export const CHARACTER_VOICE_PROFILES: Record<'hizuki-saya' | 'kuroha-rin' | 'mixel-chan' | 'serena-lite' | 'default', CharacterVoiceProfile> = {
+  'hizuki-saya': {
+    modelKey: 'hizuki-saya',
+    defaultLang: 'ja-JP',
+    hostedVoiceId: 'serena_tease_ja',
+    browserPitch: 1.08,
+    browserRate: 0.99,
+    personaNameEn: 'Hizuki Saya · Glamour Tease (JA)',
+    personaNameZh: '绯月纱夜 · 御姐甜撩日语',
+    personaNameJa: '緋月紗夜 · 小悪魔クールボイス',
+  },
   'kuroha-rin': {
     modelKey: 'kuroha-rin',
     defaultLang: 'ja-JP',
@@ -90,6 +100,7 @@ export const CHARACTER_VOICE_PROFILES: Record<'kuroha-rin' | 'mixel-chan' | 'ser
 
 export function resolveVoiceProfileForModel(modelId: string): CharacterVoiceProfile {
   const key = (modelId || '').toLowerCase();
+  if (key.includes('hizuki') || key.includes('saya')) return CHARACTER_VOICE_PROFILES['hizuki-saya'];
   if (key.includes('kuroha')) return CHARACTER_VOICE_PROFILES['kuroha-rin'];
   if (key.includes('serena')) return CHARACTER_VOICE_PROFILES['serena-lite'];
   if (key.includes('mixel')) return CHARACTER_VOICE_PROFILES['mixel-chan'];
@@ -548,8 +559,101 @@ const KUROHA_RIN_LINES: Record<TeaseZone, TeaseLine[]> = {
   ],
 };
 
+const HIZUKI_SAYA_LINES: Record<TeaseZone, TeaseLine[]> = {
+  intro_greeting: [
+    {
+      id: 'hs_intro_1',
+      jaScript: '[wink][hip_sway_groove] ふふっ…メガネ越しに目が合っちゃったね♡ 紗夜のこと、そんなに夢中で見てるの？',
+      subtitles: {
+        en: "Hehe... our eyes just met over my glasses♡ Are you really that hooked on Saya already?",
+        'zh-CN': '呼呼…隔着眼镜对上视线了呢♡ 就这么着迷地盯着纱夜看吗？',
+        'zh-TW': '呼呼…隔著眼鏡對上視線了呢♡ 就這麼著迷地盯著紗夜看嗎？',
+        ja: 'ふふっ…メガネ越しに目が合っちゃったね♡ 紗夜のこと、そんなに夢中で見てるの？',
+        ko: '후후… 안경 너머로 눈이 마주쳤네♡ 사야한테 그렇게 푹 빠져 버린 거야?',
+      },
+    },
+    {
+      id: 'hs_intro_2',
+      jaScript: '[happy][wind_bloom] ねぇ、風でスカートがふわりって揺れる瞬間…ちゃんと見逃さずに見ててよね♪',
+      subtitles: {
+        en: "Hey, don't blink when the breeze catches my skirt and twin-tails... watch closely, okay♪",
+        'zh-CN': '呐，风吹起裙摆和双马尾的瞬间…可别眨眼，要好好看着我哦♪',
+        'zh-TW': '吶，風吹起裙擺和雙馬尾的瞬間…可別眨眼，要好好看著我喔♪',
+        ja: 'ねぇ、風でスカートがふわりって揺れる瞬間…ちゃんと見逃さずに見ててよね♪',
+        ko: '있지, 바람에 스커트랑 트윈테일이 흩날리는 순간… 놓치지 말고 지켜봐 줘♪',
+      },
+    },
+  ],
+  head_pat: [
+    {
+      id: 'hs_pat_1',
+      jaScript: '[happy][tilt] んっ…メガネずれちゃうでしょ？でも、キミに撫でられるのは…嫌いじゃないかも♡',
+      subtitles: {
+        en: "Mm... you'll knock my glasses crooked, you know? Though I don't exactly mind your hand♡",
+        'zh-CN': '嗯…眼镜要被你摸歪啦？不过被你这样抚摸…好像也不讨厌呢♡',
+        'zh-TW': '嗯…眼鏡要被你摸歪啦？不過被你這樣撫摸…好像也不討厭呢♡',
+        ja: 'んっ…メガネずれちゃうでしょ？でも、キミに撫でられるのは…嫌いじゃないかも♡',
+        ko: '응… 안경 비뚤어지잖아? 그래도 네가 쓰다듬어 주는 건… 싫지 않을지도♡',
+      },
+    },
+  ],
+  cheek_pinch: [
+    {
+      id: 'hs_pinch_1',
+      jaScript: '[blush] ちょっ…ほっぺつまむなんて大胆じゃん？お返しにメガネ外して至近距離で見つめちゃうよ？',
+      subtitles: {
+        en: "Hey... pinching my cheek is pretty bold, huh? Want me to take off my glasses and stare right back?",
+        'zh-CN': '喂…敢捏我的脸颊胆子不小嘛？作为回礼，我要摘下眼镜凑近盯着你咯？',
+        'zh-TW': '喂…敢捏我的臉頰膽子不小嘛？作為回禮，我要摘下眼鏡湊近盯著你囉？',
+        ja: 'ちょっ…ほっぺつまむなんて大胆じゃん？お返しにメガネ外して至近距離で見つめちゃうよ？',
+        ko: '잠깐… 볼을 꼬집다니 대담하네? 답례로 안경 벗고 코앞에서 쳐다봐 줄까?',
+      },
+    },
+  ],
+  cheek_jito: [
+    {
+      id: 'hs_jito_1',
+      jaScript: '[smug] じーっ…紗夜のどこ見てたの？正直に言ったら、ちょっとだけ許してあげる♡',
+      subtitles: {
+        en: "Staaare... Where were your eyes wandering on Saya? Be honest and I might forgive you♡",
+        'zh-CN': '盯——…刚刚在看纱夜的哪里呢？老实交代的话，我就稍微原谅你一下♡',
+        'zh-TW': '盯——…剛剛在看紗夜的哪裡呢？老實交代的話，我就稍微原諒你一下♡',
+        ja: 'じーっ…紗夜のどこ見てたの？正直に言ったら、ちょっとだけ許してあげる♡',
+        ko: '지이이… 사야 어디를 보고 있던 거야? 솔직히 말하면 조금은 용서해 줄게♡',
+      },
+    },
+  ],
+  cheek_puffed: [
+    {
+      id: 'hs_puff_1',
+      jaScript: '[angry] もぅ…調子に乗りすぎ！紗夜が本気で拗ねる前に、ちゃんと甘やかしてよね♡',
+      subtitles: {
+        en: "Jeez... don't push your luck! Spoil me properly before Saya actually pouts♡",
+        'zh-CN': '真是的…太得寸进尺啦！在纱夜真的生闷气之前，快点好好哄我♡',
+        'zh-TW': '真是的…太得寸進尺啦！在紗夜真的生悶氣之前，快點好好哄我♡',
+        ja: 'もぅ…調子に乗りすぎ！紗夜が本気で拗ねる前に、ちゃんと甘やかしてよね♡',
+        ko: '정말… 너무 기어오르네! 사야가 진짜 삐지기 전에 제대로 달래줘♡',
+      },
+    },
+  ],
+  body_tease: [
+    {
+      id: 'hs_body_1',
+      jaScript: '[blush][shy_peek] きゃっ♡ ちょっと、カーディガンずり落ちちゃうでしょ…もぅ、エッチなんだから♡',
+      subtitles: {
+        en: "Kya♡ Hey, my cardigan's going to slip right off... gosh, you're such a tease♡",
+        'zh-CN': '呀♡ 等一下，针织衫要滑下去啦…真是的，坏心眼♡',
+        'zh-TW': '呀♡ 等一下，針織衫要滑下去啦…真是的，壞心眼♡',
+        ja: 'きゃっ♡ ちょっと、カーディガンずり落ちちゃうでしょ…もぅ、エッチなんだから♡',
+        ko: '꺄악♡ 잠깐, 가디건 흘러내리잖아… 정말 짓궂다니까♡',
+      },
+    },
+  ],
+};
+
 export function getTeasePool(modelId: string, zone: TeaseZone): TeaseLine[] {
   const key = (modelId || '').toLowerCase();
+  if (key.includes('hizuki') || key.includes('saya')) return HIZUKI_SAYA_LINES[zone];
   if (key.includes('kuroha')) return KUROHA_RIN_LINES[zone];
   if (key.includes('serena')) return SERENA_LINES[zone];
   return MIXEL_CHAN_LINES[zone];

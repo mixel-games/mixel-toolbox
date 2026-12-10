@@ -598,24 +598,29 @@ export function stepSoftPartsRig(
     rig.primaryEarAngleRad *= Math.exp(-8 * dt);
   }
 
-  // 3) Soft masses: breath + talk + head-sway coupled
+  // 3) Soft masses: weighty, sub-stepped breath + body-sway coupled spring (clamped to prevent over-driving)
   for (const m of rig.masses) {
-    const hz = m.def.hz ?? 2.3;
-    const damp = m.def.damp ?? 0.32;
+    const hz = clamp(m.def.hz ?? 1.8, 0.8, 3.2);
+    const damp = clamp(m.def.damp ?? 0.56, 0.35, 0.95);
     const omega = 2 * Math.PI * hz;
-    const maxD = m.def.maxDisp ?? 0.014;
-    const targetX = clamp(-headAccX * 0.00018 * gain, -maxD, maxD);
+    const maxD = clamp(m.def.maxDisp ?? 0.009, 0.002, 0.016);
+    const safeBreathDrive = clamp(m.def.breathDrive ?? 0.0045, 0, 0.012);
+    const safeTalkDrive = clamp(m.def.talkDrive ?? 0.0008, 0, 0.003);
+    const targetX = clamp(-headAccX * 0.00004 * gain, -maxD * 0.5, maxD * 0.5);
     const targetY = clamp(
-      -(params.breath - 0.5) * (m.def.breathDrive ?? 0.006) + mouthVel * (m.def.talkDrive ?? 0.0018),
+      -(params.breath - 0.5) * safeBreathDrive + mouthVel * safeTalkDrive,
       -maxD,
       maxD
     );
-    const ax = omega * omega * (targetX - m.dx) - 2 * damp * omega * m.vx;
-    const ay = omega * omega * (targetY - m.dy) - 2 * damp * omega * m.vy;
-    m.vx += ax * dt;
-    m.vy += ay * dt;
-    m.dx = maxD * Math.tanh((m.dx + m.vx * dt) / Math.max(0.001, maxD));
-    m.dy = maxD * Math.tanh((m.dy + m.vy * dt) / Math.max(0.001, maxD));
+    const subDt = dt * 0.5;
+    for (let s = 0; s < 2; s++) {
+      const ax = omega * omega * (targetX - m.dx) - 2 * damp * omega * m.vx;
+      const ay = omega * omega * (targetY - m.dy) - 2 * damp * omega * m.vy;
+      m.vx += ax * subDt;
+      m.vy += ay * subDt;
+      m.dx = maxD * Math.tanh((m.dx + m.vx * subDt) / Math.max(0.001, maxD));
+      m.dy = maxD * Math.tanh((m.dy + m.vy * subDt) / Math.max(0.001, maxD));
+    }
   }
 
   // 4) Escalating Touch Reaction mood envelope (cross-fades without dipping to neutral!)

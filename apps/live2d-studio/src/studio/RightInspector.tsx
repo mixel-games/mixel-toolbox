@@ -1412,6 +1412,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             {/* Physics & Life Toggles */}
             <section className="space-y-2 pt-2 border-t border-[var(--mx-border)]">
               {[
+                { key: 'hipWaveEnabled', label: t.hipWaveToggle },
                 { key: 'physicsEnabled', label: t.physicsEnable },
                 { key: 'autoBlink', label: t.autoBlink },
                 { key: 'autoBreath', label: t.autoBreath },
@@ -1434,6 +1435,28 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </section>
 
             <section className="space-y-2.5 pt-2 border-t border-[var(--mx-border)]">
+              {settings.hipWaveEnabled && (
+                <>
+                  <SliderRow
+                    label={t.hipWaveAmp}
+                    value={settings.hipWaveAmp ?? 0.85}
+                    defaultValue={0.85}
+                    min={0.2}
+                    max={1.6}
+                    resetHint={t.doubleClickResetHint}
+                    onChange={(v) => onSettingsChange({ hipWaveAmp: v })}
+                  />
+                  <SliderRow
+                    label={t.hipWaveSpeed}
+                    value={settings.hipWaveSpeed ?? 1.15}
+                    defaultValue={1.15}
+                    min={0.4}
+                    max={2.2}
+                    resetHint={t.doubleClickResetHint}
+                    onChange={(v) => onSettingsChange({ hipWaveSpeed: v })}
+                  />
+                </>
+              )}
               <SliderRow label={t.physicsStrength} value={params.physicsStrength} defaultValue={DEFAULT_RIG_PARAMS.physicsStrength} min={0} max={2} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('physicsStrength', v)} />
               <SliderRow label={t.hairPhysics} value={params.hairPhysics} defaultValue={DEFAULT_RIG_PARAMS.hairPhysics} min={0} max={1.5} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('hairPhysics', v)} />
               <SliderRow label={t.eyeJellyIntensity} value={params.eyeJellyIntensity} defaultValue={DEFAULT_RIG_PARAMS.eyeJellyIntensity} min={0} max={2} resetHint={t.doubleClickResetHint} onChange={(v) => onParamChange('eyeJellyIntensity', v)} />

@@ -96,7 +96,7 @@ export interface HslTint {
   lumScale: number; // 0.5 .. 1.5
 }
 
-export type ArmPoseId = 'default' | 'hip' | 'collarbone' | 'queen';
+export type ArmPoseId = 'default' | 'behind_back' | 'hip' | 'collarbone' | 'queen';
 
 export interface AvatarLandmarks {
   headPivot: Point2D;
@@ -153,6 +153,8 @@ export interface RigParams {
   bodyAngleX: number; // -15 .. 15
   bodyAngleY: number; // -10 .. 10
   bodyAngleZ: number; // -12 .. 12
+  /** S-curve contrapposto pelvis/hip lateral sway (-1 .. 1) */
+  hipSway?: number;
   armL: number; // -1 .. 1
   armR: number; // -1 .. 1
   breath: number; // 0 .. 1
@@ -467,7 +469,11 @@ export type MotionId =
   | 'shy_fidget'
   | 'sigh'
   | 'greet_bow'
-  | 'look_around';
+  | 'look_around'
+  | 'hip_sway_groove'
+  | 'shy_peek'
+  | 'runway_turn'
+  | 'wind_bloom';
 export type StageBackground = 'paper' | 'grid' | 'chroma' | 'ink' | 'scene' | 'room3d' | 'custom';
 export type StageLighting = 'atelier' | 'prism' | 'sunset' | 'moonlight' | 'flat';
 export type VirtualRoomId =
@@ -509,6 +515,12 @@ export interface ViewerSettings {
   showDirectorFrame?: boolean;
   aspectGuide?: StageAspectGuide;
   animePassesEnabled: boolean;
+  /** Continuous Japanese S-curve contrapposto hip sway wave (腰身律动) */
+  hipWaveEnabled?: boolean;
+  /** Hip sway wave amplitude multiplier (0 .. 1.8, default 0.85) */
+  hipWaveAmp?: number;
+  /** Hip sway wave speed multiplier (0.4 .. 2.2, default 1.15) */
+  hipWaveSpeed?: number;
 }
 
 export interface PhysicsState {
@@ -534,6 +546,7 @@ export interface PhysicsState {
   prevAngleY: number;
   prevAngleZ: number;
   prevBodyX: number;
+  prevHipSway?: number;
   prevEyeBallX: number;
   prevEyeBallY: number;
   prevEyeOpen: number;

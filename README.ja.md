@@ -2,9 +2,10 @@
 
 # Mixel Toolbox — オープンソース・SDK不要 WebGL2 Live2D 工房・3D配信部屋・音声ミキサー＆プレイヤー SDK
 
-**1枚のアニメ立ち絵をブラウザ上で 60 FPS の 47層 WebGL2 2.5D VTuber アバターへ。最上位 47層 2K フラッグシップ「黒羽 凛音」（片目9層分解＋バスト＆ほっぺソフト物理＋5種クイック着せ替え）、劇場版クオリティの 3D バーチャル配信部屋 6種＋2D×3D リムライト融合、4トラック BGM/環境音/TTS ミキサー、完全オフライン 6DoF ARKit 52 顔トラッキング、4 KB FFT 5母音リップシンク、レイヤー分け Adobe `.psd` 出力、独立 `@mixel/live2d-player` SDK、AI Agent MCP 自動修正まで一式を MIT で公開。**
+**1枚のアニメ立ち絵をブラウザ上で 60 FPS の 48層 WebGL2 2.5D VTuber アバターへ。最上位 48層全身 2K フラッグシップ「緋月 紗夜」（前後2層でふわり舞うチェック柄スカート `SkirtBillow V2`＋ローズゴールド眼鏡ワンクリック着脱＋S字腰ウェーブ＋自然な呼吸バスト物理 `BustPhysics V2`＋後ろ手/開き腕切替＋16種モーション）＆ 47層「黒羽 凛音」（片目9層＋5種着せ替え）、3D バーチャル配信部屋 6種＋2D×3D リムライト融合、4トラック BGM/環境音/TTS ミキサー、完全オフライン 6DoF ARKit 52 顔トラッキング、4 KB FFT 5母音リップシンク、レイヤー分け Adobe `.psd` 出力、独立 `@mixel/live2d-player` SDK まで MIT で公開。**
 
 [![無料で今すぐ体験](https://img.shields.io/badge/無料で今すぐ体験-mixel.games%2Fja%2Ftools%2Flive2d-f5f0e6?style=for-the-badge&logo=sparkles&logoColor=141418&labelColor=d9b778)](https://mixel.games/ja/tools/live2d)
+[![48層全身フラッグシップ 緋月紗夜](https://img.shields.io/badge/48層全身フラッグシップ-緋月_紗夜-e11d48?style=for-the-badge&logoColor=ffffff)](https://mixel.games/ja/tools/live2d/c/hizuki-saya)
 [![47層フラッグシップ 黒羽凛音](https://img.shields.io/badge/47層フラッグシップ-黒羽_凛音-a855f7?style=for-the-badge&logoColor=ffffff)](https://mixel.games/ja/tools/live2d/c/kuroha-rin)
 [![ログイン不要デモ](https://img.shields.io/badge/ログイン不要デモ-Mixel--Chan_2.0-45e0c8?style=for-the-badge&logoColor=141418)](https://mixel.games/ja/tools/live2d/c/mixel-chan)
 [![Mixel 制作ツールボックス](https://img.shields.io/badge/ツールボックス-mixel.games%2Fja%2Ftoolbox-18181f?style=for-the-badge&logoColor=f5f0e6)](https://mixel.games/ja/toolbox)
@@ -21,7 +22,7 @@
 
 <p align="center">
   <a href="https://mixel.games/ja/tools/live2d">
-    <img src="./docs/studio-wardrobe-sakura.png" alt="Mixel Live2D Studio — 47層2Kフラッグシップ 黒羽 凛音（緋桜振袖 × 夜桜の社 3D配信部屋）" width="100%" />
+    <img src="./docs/studio-hero-saya.png" alt="Mixel Live2D Studio — 48層全身2Kフラッグシップ 緋月 紗夜（SkirtBillow V2 チェック柄スカート揺れ × S字腰ウェーブ × ローズゴールド眼鏡 × 後ろ手ポーズ）" width="100%" />
   </a>
 </p>
 
@@ -33,8 +34,9 @@
 
 | 公式リンク | 体験できる内容 | アクセス |
 | :--- | :--- | :--- |
-| **Mixel Live2D Studio（Web版）** | 47層フラッグシップ、6種類の 3D 配信部屋、ワンクリック着せ替え、4トラック音声＆TTS演出台、AI パーツ分割、PSD / H5 / OBS 出力 | **[mixel.games/ja/tools/live2d](https://mixel.games/ja/tools/live2d)** |
-| **黒羽 凛音 · 47層展示カード** | ログイン不要で **47層（5種衣装含め全51層）** 2K モデル：片目9層分解、バスト＆ほっぺソフト物理、5段ロングウェーブ髪＆5種衣装を体験 | **[mixel.games/ja/tools/live2d/c/kuroha-rin](https://mixel.games/ja/tools/live2d/c/kuroha-rin)** |
+| **Mixel Live2D Studio（Web版）** | 48層全身フラッグシップ、`SkirtBillow V2`＋S字腰ウェーブ、6種の3D配信部屋、ワンクリック着せ替え、4トラック音声＆TTS演出台、PSD / H5 / OBS 出力 | **[mixel.games/ja/tools/live2d](https://mixel.games/ja/tools/live2d)** |
+| **緋月 紗夜 · 48層全身展示カード** | ログイン不要で **48層（全51層）** 全身モデル：前後2層でふわり揺れるチェック柄スカート、ローズゴールド眼鏡着脱、S字腰ウェーブ、呼吸バスト物理＆後ろ手/開き腕切替 | **[mixel.games/ja/tools/live2d/c/hizuki-saya](https://mixel.games/ja/tools/live2d/c/hizuki-saya)** |
+| **黒羽 凛音 · 47層展示カード** | ログイン不要で **47層（5種衣装含め全51層）** 2K モデル：片目9層分解、`BustPhysics V2` バスト物理、5段ロングウェーブ髪＆5種衣装を体験 | **[mixel.games/ja/tools/live2d/c/kuroha-rin](https://mixel.games/ja/tools/live2d/c/kuroha-rin)** |
 | **Mixel-Chan 2.0 展示カード** | ログイン不要で 34層 2K ロスレス公式キャラのぷにぷに頬つまみ・星目・6コーデ・5母音リップシンクを体験 | **[mixel.games/ja/tools/live2d/c/mixel-chan](https://mixel.games/ja/tools/live2d/c/mixel-chan)** |
 | **Mixel-Chan・猫耳クローズアップ** | 物理揺れ＆ランダムにピクッと動く猫耳、頬つまみで `照れ → ジト目 → ぷく顔` へ変化する近景モード | **[mixel.games/ja/tools/live2d/c/mixel-chan-neko](https://mixel.games/ja/tools/live2d/c/mixel-chan-neko)** |
 | **Mixel 制作ツールボックス** | Live2D 工房・Pixel ドット絵工房・AI ゲーム工房・MCP / CLI 連携を一元管理 | **[mixel.games/ja/toolbox](https://mixel.games/ja/toolbox)** |
@@ -48,8 +50,8 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/studio-hero-kuroha.png" alt="47層2Kフラッグシップ 黒羽 凛音とサイバー配信部屋 3D背景" />
-      <p align="center"><strong>47層 2K フラッグシップ＋劇場版 3D 配信部屋 6種</strong><br/>黒羽 凛音（片目9層・バスト揺れ＆ほっぺソフト物理・5段ロングウェーブ髪）に 6DoF 視差カメラと GPU 輪郭逆光ライティングをリアルタイム合成。</p>
+      <img src="./docs/studio-saya-closeup.png" alt="48層全身2Kフラッグシップ 緋月 紗夜のクローズアップと着脱可能なローズゴールド眼鏡" />
+      <p align="center"><strong>緋月 紗夜 · 48層全身フラッグシップ＆SkirtBillow V2</strong><br/>前後2層プリーツスカート揺れ（黒タイツ補完で隙間ゼロ）、眼鏡ワンクリック着脱、S字腰ウェーブ、自然な呼吸バスト物理 <code>BustPhysics V2</code> ＆腕ポーズ切替。</p>
     </td>
     <td width="50%">
       <img src="./docs/studio-gothic-rainy-cafe.png" alt="雨夜のジャズ喫茶とゴシックロリータ衣装" />
@@ -77,8 +79,9 @@
 - **2D×3D 環境色＆リムライト融合（`webgl2Renderer.ts`）**：髪・ツインテール・衣装の輪郭が現在の 3D 部屋の光源方向と色温度を自動吸収し、白目や瞳の透明感を損なわず自然に馴染ませます（OBS 緑幕時は自動オフ）。
 - **手前配信デスク＆OBS リアルタイム同期（`ForegroundDeskOverlay.tsx` / `obsBroadcast.ts`）**：テーマ連動の配信デスク（キーボード・マウス・オーディオインターフェース）を前面に配置し、OBS 出力ウィンドウへそのまま同期。
 
-### 2. Ultra 47層 NB3 分解設計・高精細着せ替えギャラリー・全キャラ汎用カラー変更
-- **黒羽 凛音 · 47層フラッグシップ（`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`）**：**47枚の 2K 透過 WebP レイヤー**（追加4衣装を含め全51層）——**片目9層**（白目ステンシル・虹彩・アイゼリーハイライト・星目・下まつ毛・上まつ毛カーテン・二重線・閉じ目・NB3 `^ ^` 笑顔目）、6母音マウス、5段ウェーブ髪物理、`SoftParts` バスト揺れ物理、**5種クイック着せ替え**（ミッドナイトストリート / ニット×ベルベットコルセット / 真紅ゴシック / 緋桜振袖 / パールアイドル）を収録。
+### 2. Ultra 48層全身分解設計・SkirtBillow V2・BustPhysics V2・着せ替えギャラリー
+- **緋月 紗夜 · 48層全身フラッグシップ（`builtinModels.ts` + `webgl2Renderer.ts`）**：最上位 **48層 2K 透過 WebP 全身モデル**（全51層）——**前後2層プリーツチェック柄スカート＋黒タイツ補完**（`SkirtBillow V2` で風や腰振りに合わせてふわり舞い上がっても隙間ゼロ）、**ローズゴールド眼鏡ワンクリック着脱**、**S字コントラポスト腰ウェーブ**、**2関節FK腕スイング＆後ろ手/開き腕切替**、**16種モーション**、**呼吸連動の重厚バスト物理 `BustPhysics V2`** を搭載。
+- **黒羽 凛音 · 47層フラッグシップ（`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`）**：**47枚の 2K 透過 WebP レイヤー**（追加4衣装を含め全51層）——**片目9層**（白目ステンシル・虹彩・アイゼリーハイライト・星目・下まつ毛・上まつ毛カーテン・二重線・閉じ目・NB3 `^ ^` 笑顔目）、6母音マウス、5段ウェーブ髪物理、`BustPhysics V2`、**5種クイック着せ替え**を収録。
 - **Mixel-Chan 2.0 ビジュアル着せ替えギャラリー**：**星輝学園制服**、**サイバーネオン**、**緋桜振袖**、**ぬくもりニット**、**真夜中の薔薇ゴシック**、**星穹アイドルドレス**の 6コーデと 5種類の宝石カラコン（オッドアイ含む）を収録。
 - **全キャラ対応 5チャンネル GPU HSL 染色（`wardrobeSolver.ts`）**：自作アップロードモデルでも `髪 / 左瞳 / 右瞳 / 衣装 / アクセ` を 60 FPS で自在にカラー変更＆ルックブック保存可能。
 - **PNG/GIF 小道具ピン留め＆AI ワンクリック衣装生成**：頭頂・こめかみ・目元・体へ自由に小道具をピン留めでき、プロンプトから新しい衣装やケモ耳を AI 生成して追加可能。

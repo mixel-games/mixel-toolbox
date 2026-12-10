@@ -261,6 +261,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     } | null>(null);
     const lastFacePxRef = useRef(200);
     const lastAnchorsRef = useRef<ReturnType<typeof computeAttachmentAnchors> | null>(null);
+    const hipWavePhaseRef = useRef(0);
 
     const [webglError, setWebglError] = useState<string | null>(null);
     const [camera, setCamera] = useState<CameraTransform>({ panX: 0, panY: 0.01, zoom: 1.0 });
@@ -928,9 +929,35 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             if (ov.browRAngle !== undefined) target.browRAngle = Math.max(-1, Math.min(1, target.browRAngle + ov.browRAngle));
             if (ov.armL !== undefined) target.armL = Math.max(-1, Math.min(1, target.armL + ov.armL));
             if (ov.armR !== undefined) target.armR = Math.max(-1, Math.min(1, target.armR + ov.armR));
+            if (ov.hipSway !== undefined) {
+              target.hipSway = Math.max(-1.2, Math.min(1.2, (target.hipSway ?? 0) + ov.hipSway));
+            }
             if (ov.breath !== undefined) target.breath = Math.max(target.breath, Math.min(1, ov.breath));
             if (ov.wind !== undefined) target.wind = Math.max(target.wind, ov.wind);
           }
+        }
+
+        // Japanese S-Curve Contrapposto Hip Sway Wave ("腰くねくね" mode + subtle organic idle weight-shift)
+        if (s.hipWaveEnabled) {
+          const waveSpeed = s.hipWaveSpeed ?? 1.15;
+          const waveAmp = s.hipWaveAmp ?? 0.85;
+          hipWavePhaseRef.current += dt * (2.6 * waveSpeed);
+          const wave = Math.sin(hipWavePhaseRef.current);
+          const cosWave = Math.cos(hipWavePhaseRef.current);
+          target.hipSway = Math.max(-1.4, Math.min(1.4, (target.hipSway ?? 0) + wave * 0.88 * waveAmp));
+          target.bodyAngleX = Math.max(-15, Math.min(15, target.bodyAngleX - wave * 4.2 * waveAmp));
+          target.bodyAngleZ = Math.max(-12, Math.min(12, target.bodyAngleZ - wave * 4.0 * waveAmp));
+          target.bodyAngleY = Math.max(-10, Math.min(10, target.bodyAngleY + Math.abs(cosWave) * 1.4 * waveAmp));
+          if (!webcamApplied) {
+            target.angleZ = Math.max(-30, Math.min(30, target.angleZ + wave * 6.5 * waveAmp));
+            target.angleX = Math.max(-30, Math.min(30, target.angleX + wave * 5.2 * waveAmp));
+          }
+          target.armL = Math.max(-1, Math.min(1, target.armL + wave * 0.35 * waveAmp));
+          target.armR = Math.max(-1, Math.min(1, target.armR + wave * 0.35 * waveAmp));
+        } else if (idleEnabled && !activeMotionRef.current) {
+          // Subtle living weight-shift contrapposto during Auto Show so characters never feel like stiff cutouts
+          const gentleShift = Math.sin(now * 0.00085) * 0.16;
+          target.hipSway = (target.hipSway ?? 0) + gentleShift;
         }
 
         // Mixel Commercial Asymmetric Blink Envelope
@@ -996,6 +1023,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         sp.bodyAngleX += (target.bodyAngleX - sp.bodyAngleX) * lerpHead;
         sp.bodyAngleY += (target.bodyAngleY - sp.bodyAngleY) * lerpHead;
         sp.bodyAngleZ += (target.bodyAngleZ - sp.bodyAngleZ) * lerpHead;
+        sp.hipSway = (sp.hipSway ?? 0) + ((target.hipSway ?? 0) - (sp.hipSway ?? 0)) * lerpMed;
         sp.armL += (target.armL - sp.armL) * lerpMed;
         sp.armR += (target.armR - sp.armR) * lerpMed;
         sp.breath += (target.breath - sp.breath) * lerpMed;

@@ -196,9 +196,11 @@ const FRAG_SRC = `#version 300 es
     }
     if (u_rimColor.a > 0.002) {
       vec2 stepUv = u_rimDir * u_texelSize;
+      // Guard against cropped part texture boundaries (eliminates 1px glowing crop box lines!)
+      vec2 borderFade = smoothstep(vec2(0.0), u_texelSize * 4.0, v_uv) * smoothstep(vec2(0.0), u_texelSize * 4.0, vec2(1.0) - v_uv);
       float n1 = texture(u_tex, clamp(v_uv + stepUv * 2.2, vec2(0.0), vec2(1.0))).a;
       float n2 = texture(u_tex, clamp(v_uv + stepUv * 5.2, vec2(0.0), vec2(1.0))).a;
-      float edgeMask = smoothstep(0.72, 0.06, min(n1, n2)) * smoothstep(0.18, 0.85, texColor.a);
+      float edgeMask = smoothstep(0.72, 0.06, min(n1, n2)) * smoothstep(0.18, 0.85, texColor.a) * borderFade.x * borderFade.y;
       straight = min(vec3(1.0), straight + u_rimColor.rgb * edgeMask * u_rimColor.a * 0.72);
     }
     outColor = vec4(straight * finalAlpha, finalAlpha);
@@ -1015,7 +1017,6 @@ export class Live2DWebGL2Renderer {
         part.role === 'coat' ||
         part.role === 'skirt_front' ||
         part.role === 'head_base' ||
-        part.role === 'headwear' ||
         part.role === 'wing_back';
       const envL = options.envLight;
 
@@ -1521,29 +1522,52 @@ export class Live2DWebGL2Renderer {
       // 2) Secondary Physics: Hair / Twin-tails / Skirt / Wings / Ribbons + Crown-Weld Guard
       if (part.physicsWeight > 0.01 && (Math.abs(hairAngle) > 0.0001 || (isSkirt && p.wind > 0.04))) {
         const dyRoot = Math.max(0, y - part.pivot.y);
-        const span = Math.max(0.2, (isSkirt ? 0.94 : 0.85) - part.pivot.y);
-        const tLen = Math.min(1.28, dyRoot / span);
+        // For skirts/mini-skirts, normalize vertical bend against the part's ACTUAL height `bH`
+        // so short pleated micro-skirts reach full 1.0 billowing amplitude right at their hem!
+        const span = isSkirt ? Math.max(0.08, bH * 0.92) : Math.max(0.2, 0.85 - part.pivot.y);
+        const tLen = Math.min(1.25, dyRoot / span);
         // Crown-Weld: lock top 35% of front hair rigidly to the crown/temples so it never separates!
         const crownLock =
           part.crownWeld || part.role === 'front_hair'
             ? smoothstep(lm.bangsRoot.y + Ry * 0.25, lm.headCenter.y + Ry * 0.7, uy)
             : 1.0;
-        const bend = tLen * tLen * crownLock;
+        const bend = isSkirt ? Math.pow(tLen, 1.55) * crownLock : tLen * tLen * crownLock;
 
         if (isSkirt) {
           const sideDist = x - part.pivot.x;
-          const phaseOff = part.role === 'skirt_back' ? 1.4 : 0.0;
+          const sideNorm = sideDist / Math.max(0.06, bW * 0.5);
+          const phaseOff = part.role === 'skirt_back' ? 1.55 : 0.0;
           const hemWaveX =
-            Math.sin(phys.windPhase * 2.1 + x * 11.0 + y * 5.0 + phaseOff) *
-            (0.0045 + 0.009 * p.wind) *
+            Math.sin(phys.windPhase * 2.4 + sideNorm * 5.2 + phaseOff) *
+            (0.0045 + 0.011 * p.wind + Math.abs(hairAngle) * 0.005) *
             bend;
           const hemWaveY =
-            Math.cos(phys.windPhase * 2.4 + x * 9.5 + phaseOff) *
-            (0.0022 + 0.0045 * p.wind) *
+            Math.cos(phys.windPhase * 2.7 + sideNorm * 6.2 + phaseOff) *
+            (0.0028 + 0.0068 * p.wind + Math.abs(hairAngle) * 0.004) *
             bend;
-          const flare = (Math.abs(hairAngle) * 0.045 + Math.max(0, -phys.bounce.velY) * 0.025) * bend;
-          x += (hairAngle * 0.072 * bend + hemWaveX + sideDist * flare) * part.physicsWeight;
-          y += (-Math.abs(hairAngle) * 0.014 * bend + hemWaveY) * part.physicsWeight;
+          // SkirtBillow V2: True multi-pleat cloth wave + wide asymmetric fan-flare + trailing wing lift over amodal thighs!
+          const hipAmt = Math.abs(p.hipSway ?? 0);
+          const windEff = Math.tanh(p.wind * 0.72) * 1.18;
+          const swayEff = Math.tanh(hairAngle * 1.15) * 0.88;
+          const gustLift = Math.max(0, windEff - 0.25) * 0.013 * bend;
+          const flare =
+            Math.min(
+              0.24,
+              Math.abs(swayEff) * 0.135 +
+                hipAmt * 0.082 +
+                Math.max(0, -phys.bounce.velY) * 0.038 +
+                windEff * 0.036
+            ) * bend;
+          const trailingLift =
+            Math.min(
+              0.026,
+              (Math.max(0, -sideNorm * swayEff) * 0.02 + Math.abs(sideNorm) * Math.abs(swayEff) * 0.01 + gustLift) *
+                bend
+            );
+          // Keep inner back-lining slightly inside the front skirt wing so it adds 3D depth without poking out sideways
+          const backFactor = part.role === 'skirt_back' ? 0.86 : 1.0;
+          x += (swayEff * 0.084 * bend * backFactor + hemWaveX * backFactor + sideDist * flare * backFactor) * part.physicsWeight;
+          y += (-Math.min(0.014, Math.abs(swayEff) * 0.014 * bend) - trailingLift * backFactor + hemWaveY) * part.physicsWeight;
         } else {
           const swayScale = 0.45 + 0.55 * headScale;
           const stage2Lag =
@@ -1559,13 +1583,21 @@ export class Live2DWebGL2Renderer {
           const windRipple =
             p.wind > 0.05
               ? Math.sin(phys.windPhase * 1.9 + y * 9.0 + (part.role === 'twin_tail_r' ? 1.1 : 0)) *
-                0.0045 *
+                0.0055 *
                 p.wind *
                 bend *
                 swayScale
               : 0;
-          x += ((hairAngle * 0.092 * bend + stage2Lag) * swayScale + windRipple) * part.physicsWeight;
-          y -= Math.abs(hairAngle) * 0.016 * bend * swayScale * part.physicsWeight;
+          const isTwinTail =
+            part.role === 'twin_tail_l' ||
+            part.role === 'twin_tail_r' ||
+            part.role === 'twin_tail_l_low' ||
+            part.role === 'twin_tail_r_low';
+          // Sweeping wind-billow arc for twin-tails (gentle horizontal lift when blowing/swaying!)
+          const sweepMul = isTwinTail ? 0.128 : 0.092;
+          const tailLift = isTwinTail ? Math.abs(hairAngle) * 0.036 * bend * swayScale : Math.abs(hairAngle) * 0.016 * bend * swayScale;
+          x += ((hairAngle * sweepMul * bend + stage2Lag) * swayScale + windRipple) * part.physicsWeight;
+          y -= tailLift * part.physicsWeight;
         }
       }
 
@@ -1616,13 +1648,19 @@ export class Live2DWebGL2Renderer {
         const isL = part.role === 'arm_l';
         const shoulder = isL ? (lm.shoulderL || { x: 0.38, y: lm.headPivot.y + 0.05 }) : (lm.shoulderR || { x: 0.62, y: lm.headPivot.y + 0.05 });
         const isBodyContactPose = Boolean(part.armPose && part.armPose !== 'default');
-        // Raised body-contact poses (collarbone / hip / queen) use tight micro-breathing motion so fingertips stay anchored cleanly on collarbone/waist
+        const hipLag = (p.hipSway ?? 0) * (isL ? -0.065 : 0.065);
+        // 2-Joint FK Arm Swing: upper arm rotates gently around shoulder, forearm/wrist curves softly with delayed inertia!
         const armAngle = isBodyContactPose
-          ? (isL ? p.armL : p.armR) * 0.022 + (isL ? -1 : 1) * p.breath * 0.007
-          : (isL ? p.armL : p.armR) * 0.14 + (isL ? -1 : 1) * p.breath * 0.018;
+          ? (isL ? p.armL : p.armR) * 0.025 + (isL ? -1 : 1) * p.breath * 0.008 + hipLag * 0.35
+          : (isL ? p.armL : p.armR) * 0.16 + (isL ? -1 : 1) * p.breath * 0.022 + hipLag;
         const [arx, ary] = rotateIsotropic(x, y, shoulder.x, shoulder.y, Math.cos(armAngle), Math.sin(armAngle), aspect);
         x = arx;
         y = ary;
+        if (!isBodyContactPose) {
+          const armDown = Math.max(0, (uy - shoulder.y) / Math.max(0.18, bH));
+          const forearmBend = smoothstep(0.32, 1.0, armDown);
+          x += (-phys.skirtFront.angle * 0.018 + (isL ? -1 : 1) * p.breath * 0.006) * forearmBend * forearmBend;
+        }
         y -= p.breath * 0.0085 * torsoWeight;
       } else if (part.role === 'body' || part.role === 'dress' || part.role === 'coat') {
         const ndx = (ux - lm.headPivot.x) / neckRadiusX;
@@ -1636,25 +1674,45 @@ export class Live2DWebGL2Renderer {
           y -= ay * 0.007 * headScale * neckInf * 0.65;
         }
 
-        const bx = (ux - lm.bustCenter.x) / Math.max(0.06, lm.bustCenter.w * 0.65);
-        const by = (uy - lm.bustCenter.y) / Math.max(0.06, lm.bustCenter.h * 0.65);
+        // BustPhysics V2: Anchored upper collarbone + weighty lower-contour gravity lag & natural breath fullness
+        const bx = (ux - lm.bustCenter.x) / Math.max(0.06, lm.bustCenter.w * 0.64);
+        const by = (uy - lm.bustCenter.y) / Math.max(0.05, lm.bustCenter.h * 0.64);
         const bDist2 = bx * bx + by * by;
-        if (bDist2 < 2.8) {
-          const bInf = Math.exp(-bDist2 * 1.45);
-          x += phys.bust.offsetX * 0.08 * bInf;
-          y += phys.bust.offsetY * 0.095 * bInf;
+        if (bDist2 < 2.6) {
+          const topCollarAnchor = smoothstep(
+            lm.bustCenter.y - lm.bustCenter.h * 0.56,
+            lm.bustCenter.y - lm.bustCenter.h * 0.08,
+            uy
+          );
+          const bInf = Math.exp(-bDist2 * 1.5) * topCollarAnchor;
+          x += phys.bust.offsetX * 0.065 * bInf + bx * (p.breath - 0.5) * 0.0045 * bInf;
+          y += phys.bust.offsetY * 0.072 * bInf;
         }
-        x += (ux - 0.5) * p.breath * 0.015 * torsoWeight;
+        x += (ux - 0.5) * p.breath * 0.014 * torsoWeight;
         y -= p.breath * 0.0085 * torsoWeight;
       } else {
         y -= p.breath * 0.0075;
       }
 
-      // 5) Global Body Sway (isotropic rotation around lower spine + vertical pitch bow/lift)
+      // 5) 3-Zone Japanese S-Curve Contrapposto Spine + Global Body Sway
+      //    Pelvis shifts laterally around waist/hips, upper torso counter-tilts gracefully, feet stay grounded!
       {
         const spineX = 0.5;
         const spineY = 0.98;
         const liftFactor = Math.max(0, 1.0 - uy);
+        const hipSway = p.hipSway ?? 0;
+        if (Math.abs(hipSway) > 0.0005) {
+          // Pelvis peak sits below bust (full-body ~0.58, half-body ~0.72)
+          const pelvisY = lm.headCenter.y < 0.18 ? 0.56 : 0.72;
+          const hipBell = Math.exp(-Math.pow((uy - pelvisY) / 0.24, 2));
+          // Grounded ankles/feet stay planted near y >= 0.94
+          const footGround = smoothstep(0.99, 0.82, uy);
+          // Upper torso counter-sways slightly opposite the pelvis for an authentic S-curve silhouette!
+          const upperCounter = smoothstep(pelvisY + 0.04, lm.headPivot.y, uy);
+          x += (hipSway * 0.036 * hipBell * footGround) - (hipSway * 0.011 * upperCounter);
+          // Subtle hip drop on unweighted side (contrapposto vertical tilt)
+          y += hipSway * (ux - 0.5) * 0.055 * hipBell * footGround;
+        }
         const leanX = bodyX * 0.036 * liftFactor;
         const pitchY = -(p.bodyAngleY / 10.0) * 0.028 * liftFactor;
         const [bx, by] = rotateIsotropic(x, y, spineX, spineY, cosB, sinB, aspect);

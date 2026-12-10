@@ -2,9 +2,10 @@
 
 # Mixel Toolbox — 开源免 SDK WebGL2 Live2D 角色工坊、3D 虚拟直播间、音频台与独立播放器 SDK
 
-**在浏览器中一键将单张二次元立绘变成 60 FPS 47 层可动 WebGL2 2.5D 虚拟主播：内置 47 层 2K 黄金沙漏旗舰角色黑羽凛音（单眼精拆 9 层 + SoftParts 软体胸动与捏脸 + 5 套秒换高定穿搭）、6 套剧场级 3D 虚拟直播间 + 2D×3D 轮廓逆光融合、4 轨 BGM/环境音/TTS 语音混音台、6DoF 离线 ARKit 52 面捕、4 KB FFT 5 元音口型、原生分层 Adobe `.psd` 导出、独立 `@mixel/live2d-player` SDK 与 AI Agent MCP 自动质检修复。**
+**在浏览器中一键将单张二次元立绘变成 60 FPS 48 层可动 WebGL2 2.5D 虚拟主播：内置头号 48 层 2K 超模全身旗舰「绯月纱夜」（前后双层飘动格纹短裙 `SkirtBillow V2` + 一键秒摘戴玫瑰金眼镜 + S 曲线腰身律动 + 重感呼吸胸动 `BustPhysics V2` + 轻摆/背手双臂姿 + 16 种舞蹈演艺动作）与 47 层旗舰「黑羽凛音」（单眼 9 层 + 5 套高定秒换），6 套剧场级 3D 虚拟直播间 + 2D×3D 轮廓逆光融合、4 轨 BGM/环境音/TTS 语音混音台、6DoF 离线 ARKit 52 面捕、4 KB FFT 5 元音口型、原生分层 Adobe `.psd` 导出、独立 `@mixel/live2d-player` SDK 与 AI Agent MCP 自动质检修复。**
 
 [![在线免费体验](https://img.shields.io/badge/在线免费体验-mixel.games%2Ftools%2Flive2d-f5f0e6?style=for-the-badge&logo=sparkles&logoColor=141418&labelColor=d9b778)](https://mixel.games/zh-cn/tools/live2d)
+[![48层全身旗舰 绯月纱夜](https://img.shields.io/badge/48层全身旗舰-绯月纱夜_Hizuki_Saya-e11d48?style=for-the-badge&logoColor=ffffff)](https://mixel.games/zh-cn/tools/live2d/c/hizuki-saya)
 [![47层旗舰 黑羽凛音](https://img.shields.io/badge/47层旗舰-黑羽凛音_Kuroha_Rin-a855f7?style=for-the-badge&logoColor=ffffff)](https://mixel.games/zh-cn/tools/live2d/c/kuroha-rin)
 [![免登录试玩 2.0 看板娘](https://img.shields.io/badge/免登录试玩-Mixel--Chan_2.0-45e0c8?style=for-the-badge&logoColor=141418)](https://mixel.games/zh-cn/tools/live2d/c/mixel-chan)
 [![Mixel 创作工具箱](https://img.shields.io/badge/创作工具箱-mixel.games%2Ftoolbox-18181f?style=for-the-badge&logoColor=f5f0e6)](https://mixel.games/zh-cn/toolbox)
@@ -21,7 +22,7 @@
 
 <p align="center">
   <a href="https://mixel.games/zh-cn/tools/live2d">
-    <img src="./docs/studio-wardrobe-sakura.png" alt="Mixel Live2D Studio — 47 层 2K 旗舰角色黑羽凛音（绯樱露肩振袖 × 樱花夜色神社 3D 直播间）" width="100%" />
+    <img src="./docs/studio-hero-saya.png" alt="Mixel Live2D Studio — 48 层 2K 超模全身旗舰绯月纱夜（飘动格纹短裙 × S 曲线腰身律动 × 玫瑰金眼镜 × 娇羞背手姿态）" width="100%" />
   </a>
 </p>
 
@@ -33,8 +34,9 @@
 
 | 官方入口 | 核心能力 | 立即访问 |
 | :--- | :--- | :--- |
-| **Mixel Live2D Studio（在线版）** | 47 层旗舰角色、6 套 3D 直播间、高定秒换衣橱、4 轨 BGM/TTS 语音导演台、AI 拆层与 PSD / H5 / OBS 导出 | **[mixel.games/zh-cn/tools/live2d](https://mixel.games/zh-cn/tools/live2d)** |
-| **黑羽凛音 · 47 层旗舰卡** | 免登录体验 **47 激活层（含 5 套穿搭共 51 层）** 2K 旗舰：单眼 9 层精拆、SoftParts 软体胸动与捏脸、5 段流瀑长发与 5 套高定穿搭 | **[mixel.games/zh-cn/tools/live2d/c/kuroha-rin](https://mixel.games/zh-cn/tools/live2d/c/kuroha-rin)** |
+| **Mixel Live2D Studio（在线版）** | 48 层全身旗舰、`SkirtBillow V2` 飘裙 + S 曲线腰身律动、6 套 3D 直播间、高定秒换衣橱、4 轨 BGM/TTS 导演台、AI 拆层与 PSD / H5 / OBS 导出 | **[mixel.games/zh-cn/tools/live2d](https://mixel.games/zh-cn/tools/live2d)** |
+| **绯月纱夜 · 48 层超模旗舰卡** | 免登录体验 **48 激活层（总计 51 层）** 全身旗舰：前后双层飘动格纹百褶短裙（风吹大幅飘起不露洞）、玫瑰金眼镜秒摘戴、S 曲线律动、`BustPhysics V2` 重感呼吸胸动与双臂姿切换 | **[mixel.games/zh-cn/tools/live2d/c/hizuki-saya](https://mixel.games/zh-cn/tools/live2d/c/hizuki-saya)** |
+| **黑羽凛音 · 47 层旗舰卡** | 免登录体验 **47 激活层（含 5 套穿搭共 51 层）** 2K 旗舰：单眼 9 层精拆、`BustPhysics V2` 重感呼吸胸动、5 段流瀑长发与 5 套高定穿搭 | **[mixel.games/zh-cn/tools/live2d/c/kuroha-rin](https://mixel.games/zh-cn/tools/live2d/c/kuroha-rin)** |
 | **Mixel-Chan 2.0 互动角色卡** | 免登录体验 34 层 2K 无损 WebGL2 看板娘、4K 级 Stencil 星芒眼、5 元音口型、6 套服饰与弹性捏脸 | **[mixel.games/zh-cn/tools/live2d/c/mixel-chan](https://mixel.games/zh-cn/tools/live2d/c/mixel-chan)** |
 | **Mixel-Chan · 猫耳特写版** | 近景捏脸游乐场：物理驱动实时抖动猫耳、动态贴纸与 `害羞 → 半眯眼盯 → 鼓脸` 递进反应 | **[mixel.games/zh-cn/tools/live2d/c/mixel-chan-neko](https://mixel.games/zh-cn/tools/live2d/c/mixel-chan-neko)** |
 | **Mixel 创作工具箱总览** | 一站式聚合 Live2D 工坊、Pixel 像素台、AI 游戏工坊、Agent/MCP 接入与游戏上传 | **[mixel.games/zh-cn/toolbox](https://mixel.games/zh-cn/toolbox)** |
@@ -48,8 +50,8 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/studio-hero-kuroha.png" alt="47 层 2K 旗舰角色黑羽凛音 × 赛博霓虹电竞房 3D 直播间" />
-      <p align="center"><strong>47 层 2K 旗舰角色 + 6 套剧场级 3D 虚拟直播间</strong><br/>黑羽凛音（单眼 9 层、SoftParts 软体胸动与捏脸、5 段波浪长发物理）置身手绘 3D 虚拟演播室，叠加 6DoF 裸眼景深视差与 GPU 定向轮廓逆光。</p>
+      <img src="./docs/studio-saya-closeup.png" alt="48 层 2K 全身旗舰绯月纱夜面部特写与可摘戴玫瑰金眼镜" />
+      <p align="center"><strong>绯月纱夜 · 48 层超模全身旗舰 &amp; SkirtBillow V2 飘裙物理</strong><br/>前后双层飘动格纹短裙 + 黑丝无缺口补全、一键秒摘戴玫瑰金圆框眼镜、S 曲线腰胯波浪、<code>BustPhysics V2</code> 重感呼吸胸动与背手/轻摆双臂姿。</p>
     </td>
     <td width="50%">
       <img src="./docs/studio-gothic-rainy-cafe.png" alt="暗夜玫瑰哥特洋装 × 雨夜爵士咖啡厅" />
@@ -78,8 +80,9 @@
 - **WebGL2 2D×3D 环境色与定向轮廓逆光着色器（`webgl2Renderer.ts`）**：头发、双马尾与服饰外轮廓自动吸收当前 3D 房间光源方向与色温，同时保护眼白与瞳孔通透明亮（OBS 绿幕下自动关闭防污染抠像）。
 - **前景主播书桌层（`ForegroundDeskOverlay.tsx`）**：随房间主题变换发光桌沿、机械键盘、鼠标与声卡轮廓，并通过 `obsBroadcast.ts` 同步镜像至 OBS 独立输出窗。
 
-### 2. Ultra 47 层 NB3 精拆架构、多角色高定衣橱与全角色实时染发异瞳
-- **黑羽凛音 · 47 层旗舰架构（`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`）**：真正 **47 层 2K 透明 WebP 精拆**（含 4 套额外高定共 51 层）——**单眼精拆 9 层**（眼白 Stencil、独立虹膜、果冻高光、星芒眼、下睫毛、上睫毛帘幕、双眼皮褶皱、闭眼、NB3 `^ ^` 笑眼）、6 种元音口型、5 段流瀑长发物理、7 层身体与 `SoftParts` 软体胸动物理，自带 **5 套黄金沙漏高定穿搭**（暗夜机能甜酷、奶霜针织束腰、绯红丝绒哥特、绯樱露肩振袖、珍珠圣歌偶像）。
+### 2. Ultra 48 层全身精拆架构、SkirtBillow V2、BustPhysics V2 与高定衣橱
+- **绯月纱夜 · 48 层全身超模旗舰（`builtinModels.ts` + `webgl2Renderer.ts`）**：头号 **48 层 2K 透明 WebP 全身精拆**（共 51 层）——内置 **前后双层格纹百褶短裙（`skirt_front` + `skirt_back`）+ 完整黑丝大腿无缺口补全**（配合 `SkirtBillow V2` 多褶行波与非对称扇形绽放，风吹摆胯大幅飘起绝不穿帮）、**玫瑰金圆框眼镜一键秒摘戴**、**三段式 S 曲线腰身律动（幅度/速度可调）**、**二段 FK 垂臂/娇羞背手双臂姿切换**、**16 种程序化演出动作**（`S 曲线扭腰热舞 / 娇羞歪头偷瞄 / T 台回眸转身 / 大风拂发绽放`）以及 **2× 子步统一重感呼吸胸动 `BustPhysics V2`**（随呼吸自然上提起伏、零头部微动抖动）。
+- **黑羽凛音 · 47 层旗舰架构（`ULTRA_47_LAYER_SPEC` + `builtinModels.ts`）**：真正 **47 层 2K 透明 WebP 精拆**（含 4 套额外高定共 51 层）——**单眼精拆 9 层**（眼白 Stencil、独立虹膜、果冻高光、星芒眼、下睫毛、上睫毛帘幕、双眼皮褶皱、闭眼、NB3 `^ ^` 笑眼）、6 种元音口型、5 段流瀑长发物理、`BustPhysics V2` 呼吸胸动，自带 **5 套黄金沙漏高定穿搭**（暗夜机能甜酷、奶霜针织束腰、绯红丝绒哥特、绯樱露肩振袖、珍珠圣歌偶像）。
 - **Mixel-Chan 2.0 高定换装画廊**：内置 6 套像素级锁定服饰（**星辉学园制服**、**赛博霓虹潮玩**、**绯樱金绣振袖**、**午后奶霜针织**、**暗夜玫瑰哥特**、**星穹圣歌偶像**）与 5 款宝石美瞳/异瞳，换装时自动联动对应 3D 直播间光效。
 - **全角色 5 通道 GPU HSL 实时染色（`wardrobeSolver.ts`）**：100% 模型可用，独立调节 `发色 / 左瞳 / 右瞳（异瞳）/ 服装 / 配饰`，内置 6 套一键配色方案与 Lookbook 存档。
 - **自定义 PNG/GIF 拖拽钉选道具 & AI 一键换装（`CustomPropsOverlay.tsx`）**：支持将自定义贴图钉选在头顶、太阳穴、眼部、身体或舞台任意位置，也支持 AI 一键生成新服饰/头饰。

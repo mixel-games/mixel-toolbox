@@ -195,6 +195,9 @@ export interface StudioStrings {
   armPoses: Record<ArmPoseId, string>;
 
   // Physics & Stage
+  hipWaveToggle: string;
+  hipWaveAmp: string;
+  hipWaveSpeed: string;
   physicsEnable: string;
   autoBlink: string;
   autoBreath: string;
@@ -571,7 +574,7 @@ const EN: StudioStrings = {
     E: 'E',
     O: 'O',
   },
-  motionsTitle: 'Procedural Actions (12)',
+  motionsTitle: 'Procedural Actions (16)',
   motions: {
     nod: { label: 'Warm Nod', sub: 'Agree' },
     shake_no: { label: 'Head Shake', sub: 'Decline' },
@@ -585,6 +588,10 @@ const EN: StudioStrings = {
     breeze: { label: 'Wind Gust', sub: 'Hair Sway' },
     sigh: { label: 'Deep Sigh', sub: 'Exhale' },
     look_around: { label: 'Scan Stage', sub: 'Eye Lead' },
+    hip_sway_groove: { label: 'Hip Sway Dance', sub: 'S-Curve' },
+    shy_peek: { label: 'Shy Peek', sub: 'Lean In' },
+    runway_turn: { label: 'Runway Glance', sub: '3/4 Turn' },
+    wind_bloom: { label: 'Breeze Bloom', sub: 'Skirt & Hair' },
   },
   idleActs: {
     greet_talk: 'Warm Greet',
@@ -678,12 +685,16 @@ const EN: StudioStrings = {
     wings: 'Wings & Back Aura',
   },
   armPoses: {
-    default: 'Relaxed',
+    default: 'Open Sway',
+    behind_back: 'Behind Back',
     hip: 'Hand on Hip',
     collarbone: 'Collarbone',
     queen: 'Regal Dual',
   },
 
+  hipWaveToggle: 'S-Curve Hip Sway Wave',
+  hipWaveAmp: 'Hip Sway Amplitude',
+  hipWaveSpeed: 'Hip Sway Speed',
   physicsEnable: 'Physics3 Coupled Pendulums',
   autoBlink: 'Natural Double-Blink',
   autoBreath: 'Organic Chest Breathing',
@@ -810,6 +821,10 @@ const EN: StudioStrings = {
   alignmentWarningPrefix: 'Alignment drift',
 
   builtinModels: {
+    'preset-hizuki-saya': {
+      name: 'Hizuki Saya · 48L',
+      subtitle: '48-Layer Full-Body Flagship · Billowing Plaid Skirt / Toggleable Glasses / Dual Arm Poses',
+    },
     'preset-kuroha-rin': {
       name: 'Kuroha Rin · 47L',
       subtitle: '47-Layer 2K Flagship · 9-Layer Eyes / Soft Bust Physics / 5 Hourglass Outfits',
@@ -1118,7 +1133,7 @@ const ZH_CN: StudioStrings = {
     E: 'E',
     O: 'O',
   },
-  motionsTitle: '程序化演出动作 (12)',
+  motionsTitle: '程序化演出动作 (16)',
   motions: {
     nod: { label: '温柔点头', sub: 'Agree' },
     shake_no: { label: '轻轻摇头', sub: 'Shake' },
@@ -1132,6 +1147,10 @@ const ZH_CN: StudioStrings = {
     breeze: { label: '微风拂发', sub: 'Breeze' },
     sigh: { label: '长舒一口气', sub: 'Sigh' },
     look_around: { label: '灵动环顾', sub: 'Scan' },
+    hip_sway_groove: { label: '甜酷摇摆舞', sub: 'S 曲线' },
+    shy_peek: { label: '娇羞探身', sub: '贴近' },
+    runway_turn: { label: '转腰回眸', sub: '3/4 侧身' },
+    wind_bloom: { label: '微风绽裙', sub: '发丝翻飞' },
   },
   idleActs: {
     greet_talk: '元气打招呼',
@@ -1225,12 +1244,16 @@ const ZH_CN: StudioStrings = {
     wings: '光翼 / 背饰',
   },
   armPoses: {
-    default: '自然垂臂',
+    default: '轻摆双臂',
+    behind_back: '娇羞背手',
     hip: '女王叉腰',
     collarbone: '轻抚锁骨',
     queen: '高定双姿',
   },
 
+  hipWaveToggle: 'S 曲线腰身律动（连续摆胯）',
+  hipWaveAmp: '腰身摆动幅度',
+  hipWaveSpeed: '腰身律动速度',
   physicsEnable: '启用 Physics3 级联物理',
   autoBlink: '自然双连眨眼',
   autoBreath: '胸腔律动呼吸',
@@ -1357,6 +1380,10 @@ const ZH_CN: StudioStrings = {
   alignmentWarningPrefix: '对齐偏差',
 
   builtinModels: {
+    'preset-hizuki-saya': {
+      name: '绯月纱夜 · 48层全能旗舰',
+      subtitle: '48 层 2K 超模身材旗舰 · 飘动格纹短裙 / 可摘玫瑰金眼镜 / S 曲线腰身律动 / 双臂姿',
+    },
     'preset-kuroha-rin': {
       name: '黑羽凛音 · 47层旗舰',
       subtitle: '47 层 2K 黄金沙漏旗舰 · 单眼 9 层 / 软体胸动物理 / 5 套秒换高定穿搭',
@@ -1636,7 +1663,7 @@ const ZH_TW: StudioStrings = {
   },
   vowelsTitle: 'AIUEO 母音口型',
   vowels: { REST: '閉', A: 'A', I: 'I', U: 'U', E: 'E', O: 'O' },
-  motionsTitle: '程序化演出動作 (12)',
+  motionsTitle: '程序化演出動作 (16)',
   motions: {
     nod: { label: '溫柔點頭', sub: 'Agree' },
     shake_no: { label: '輕輕搖頭', sub: 'Shake' },
@@ -1650,6 +1677,10 @@ const ZH_TW: StudioStrings = {
     breeze: { label: '微風拂髮', sub: 'Breeze' },
     sigh: { label: '長舒一口氣', sub: 'Sigh' },
     look_around: { label: '靈動環顧', sub: 'Scan' },
+    hip_sway_groove: { label: '甜酷搖擺舞', sub: 'S 曲線' },
+    shy_peek: { label: '嬌羞探身', sub: '貼近' },
+    runway_turn: { label: '轉腰回眸', sub: '3/4 側身' },
+    wind_bloom: { label: '微風綻裙', sub: '髮絲翻飛' },
   },
   idleActs: {
     greet_talk: '元氣打招呼',
@@ -1740,7 +1771,10 @@ const ZH_TW: StudioStrings = {
     headwear: '頭飾 / 角冠',
     wings: '光翼 / 背飾',
   },
-  armPoses: { default: '自然垂臂', hip: '女王叉腰', collarbone: '輕撫鎖骨', queen: '高定雙姿' },
+  armPoses: { default: '輕擺雙臂', behind_back: '嬌羞背手', hip: '女王叉腰', collarbone: '輕撫鎖骨', queen: '高定雙姿' },
+  hipWaveToggle: 'S 曲線腰身律動（連續擺胯）',
+  hipWaveAmp: '腰身擺動幅度',
+  hipWaveSpeed: '腰身律動速度',
   physicsEnable: '啟用 Physics3 級聯物理',
   autoBlink: '自然雙連眨眼',
   autoBreath: '胸腔律動呼吸',
@@ -1855,6 +1889,10 @@ const ZH_TW: StudioStrings = {
   doubleClickResetHint: '雙擊任意滑桿可快速重設',
   alignmentWarningPrefix: '對齊偏差',
   builtinModels: {
+    'preset-hizuki-saya': {
+      name: '緋月紗夜 · 48層全能旗艦',
+      subtitle: '48 層 2K 超模身材旗艦 · 飄動格紋短裙 / 可摘玫瑰金眼鏡 / S 曲線腰身律動 / 雙臂姿',
+    },
     'preset-kuroha-rin': {
       name: '黑羽凜音 · 47層旗艦',
       subtitle: '47 層 2K 黃金沙漏旗艦 · 單眼 9 層 / 軟體胸動物理 / 5 套秒換高訂穿搭',
@@ -2111,7 +2149,7 @@ const JA: StudioStrings = {
   },
   vowelsTitle: 'AIUEO 母音リップ',
   vowels: { REST: '閉', A: 'あ', I: 'い', U: 'う', E: 'え', O: 'お' },
-  motionsTitle: 'モーション演出 (12)',
+  motionsTitle: 'モーション演出 (16)',
   motions: {
     nod: { label: 'うなずく', sub: '賛成' },
     shake_no: { label: '首を振る', sub: 'いやいや' },
@@ -2125,6 +2163,10 @@ const JA: StudioStrings = {
     breeze: { label: 'そよ風', sub: '髪ゆれ' },
     sigh: { label: 'ほっとため息', sub: '深呼吸' },
     look_around: { label: 'きょろきょろ', sub: '視線先行' },
+    hip_sway_groove: { label: '腰くねくねダンス', sub: 'S字リズム' },
+    shy_peek: { label: 'てれ覗き込み', sub: '前傾' },
+    runway_turn: { label: '振り返りポーズ', sub: '3/4回転' },
+    wind_bloom: { label: 'そよ風なびき', sub: '髪・スカート' },
   },
   idleActs: {
     greet_talk: '元気にあいさつ',
@@ -2217,7 +2259,10 @@ const JA: StudioStrings = {
     headwear: 'ヘッドドレス / 角',
     wings: '翼 / 背面装飾',
   },
-  armPoses: { default: '自然おろし', hip: '腰に手', collarbone: '鎖骨添え', queen: 'クイーン双姿' },
+  armPoses: { default: '自然おろし', behind_back: '後ろ手', hip: '腰に手', collarbone: '鎖骨添え', queen: 'クイーン双姿' },
+  hipWaveToggle: '腰くねくね運動（S字ウェーブ）',
+  hipWaveAmp: '腰振りの幅',
+  hipWaveSpeed: '腰振り速度',
 
   physicsEnable: 'Physics3 連動物理演算',
   autoBlink: '自然な自動まばたき',
@@ -2337,6 +2382,10 @@ const JA: StudioStrings = {
   alignmentWarningPrefix: '位置ずれ警告',
 
   builtinModels: {
+    'preset-hizuki-saya': {
+      name: '緋月 紗夜 · 48層全身',
+      subtitle: '48層2K全身フラッグシップ · ふわり揺れるチェック柄スカート / 眼鏡ON・OFF / S字腰ウェーブ',
+    },
     'preset-kuroha-rin': {
       name: '黒羽 凛音 · 47層',
       subtitle: '47層 2K フラッグシップ · 片目9層 / バスト揺れ物理 / 5種クイック着せ替え',
@@ -2610,7 +2659,7 @@ const KO: StudioStrings = {
   },
   vowelsTitle: 'AIUEO 모음 립싱크',
   vowels: { REST: '닫힘', A: '아', I: '이', U: '우', E: '에', O: '오' },
-  motionsTitle: '프로시저럴 동작 (12)',
+  motionsTitle: '프로시저럴 동작 (16)',
   motions: {
     nod: { label: '끄덕임', sub: 'Agree' },
     shake_no: { label: '도리도리', sub: 'Shake' },
@@ -2624,6 +2673,10 @@ const KO: StudioStrings = {
     breeze: { label: '산들바람', sub: 'Breeze' },
     sigh: { label: '깊은 한숨', sub: 'Sigh' },
     look_around: { label: '주위 살피기', sub: 'Scan' },
+    hip_sway_groove: { label: '골반 웨이브 댄스', sub: 'S커브' },
+    shy_peek: { label: '수줍은 인사', sub: '다가가기' },
+    runway_turn: { label: '런웨이 뒤돌기', sub: '3/4 턴' },
+    wind_bloom: { label: '산들바람 플레어', sub: '헤어·치마' },
   },
   idleActs: {
     greet_talk: '반갑게 인사',
@@ -2716,7 +2769,10 @@ const KO: StudioStrings = {
     headwear: '헤드웨어 / 뿔',
     wings: '날개 / 등 장식',
   },
-  armPoses: { default: '자연 내림', hip: '허리 손', collarbone: '쇄골 포즈', queen: '퀸 듀얼' },
+  armPoses: { default: '자연 스웨이', behind_back: '뒷짐 포즈', hip: '허리 손', collarbone: '쇄골 포즈', queen: '퀸 듀얼' },
+  hipWaveToggle: 'S커브 골반 웨이브 (연속 흔들기)',
+  hipWaveAmp: '골반 웨이브 폭',
+  hipWaveSpeed: '골반 웨이브 속도',
 
   physicsEnable: 'Physics3 다단 물리 시뮬레이션',
   autoBlink: '자연 자동 깜빡임',
@@ -2836,6 +2892,10 @@ const KO: StudioStrings = {
   alignmentWarningPrefix: '정렬 편차',
 
   builtinModels: {
+    'preset-hizuki-saya': {
+      name: '히즈키 사야 · 48레이어',
+      subtitle: '48레이어 2K 전신 플래그십 · 바람에 흩날리는 체크 스커트 / 안경 탈착 / S커브 골반 웨이브',
+    },
     'preset-kuroha-rin': {
       name: '쿠로하 린 · 47레이어',
       subtitle: '47레이어 2K 플래그십 · 한쪽 눈 9레이어 / 바스트 소프트 물리 / 5종 코디',

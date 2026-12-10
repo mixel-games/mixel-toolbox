@@ -43,6 +43,7 @@ export function createInitialPhysicsState(): PhysicsState {
     prevAngleY: 0,
     prevAngleZ: 0,
     prevBodyX: 0,
+    prevHipSway: 0,
     prevEyeBallX: 0,
     prevEyeBallY: 0,
     prevEyeOpen: 1,
@@ -122,6 +123,8 @@ export function stepPhysicsSolver(
   const velY = (params.angleY - state.prevAngleY) / clampedDt;
   const velZ = (params.angleZ - state.prevAngleZ) / clampedDt;
   const velBodyX = (params.bodyAngleX - state.prevBodyX) / clampedDt;
+  const hipSway = params.hipSway ?? 0;
+  const velHipSway = (hipSway - (state.prevHipSway ?? 0)) / clampedDt;
   const velGazeX = (params.eyeBallX - state.prevEyeBallX) / clampedDt;
   const velGazeY = (params.eyeBallY - state.prevEyeBallY) / clampedDt;
   const avgEyeOpen = (params.eyeLOpen + params.eyeROpen) * 0.5;
@@ -131,6 +134,7 @@ export function stepPhysicsSolver(
   state.prevAngleY = params.angleY;
   state.prevAngleZ = params.angleZ;
   state.prevBodyX = params.bodyAngleX;
+  state.prevHipSway = hipSway;
   state.prevEyeBallX = params.eyeBallX;
   state.prevEyeBallY = params.eyeBallY;
   state.prevEyeOpen = avgEyeOpen;
@@ -190,8 +194,10 @@ export function stepPhysicsSolver(
   const bustScale = params.bustPhysics * physScale;
   const jellyScale = (params.eyeJellyIntensity ?? 1.0) * physScale;
 
-  const gravityTilt = -params.angleZ * 0.032;
-  const inertiaX = (-velX * 0.0042 - velZ * 0.0048 - velBodyX * 0.008) * hairScale;
+  const gravityTilt = -params.angleZ * 0.032 - hipSway * 0.14;
+  const rawInertiaX = (-velX * 0.0042 - velZ * 0.0048 - velBodyX * 0.0085 - velHipSway * 0.16) * hairScale;
+  // Soft tanh limiter prevents twin-tails from ever whipping chaotically during rapid hip waves
+  const inertiaX = 1.25 * Math.tanh(rawInertiaX / 1.25);
   const bounceRecoil = -state.bounce.velY * 0.18;
 
   // Standard single-stage pendulums (KomaRig compatible)
@@ -224,19 +230,20 @@ export function stepPhysicsSolver(
     clampedDt
   );
 
-  const skirtBodyInertia = (-velBodyX * 0.016 - params.bodyAngleZ * 0.04) * physScale;
+  const skirtBodyInertia =
+    (-velBodyX * 0.018 - params.bodyAngleZ * 0.042 - velHipSway * 0.42 - hipSway * 0.34) * physScale;
   stepPendulum(
     state.skirtFront,
-    skirtBodyInertia + gustL * 0.55 * physScale + bounceRecoil * 0.25,
-    36,
-    4.6,
+    1.35 * Math.tanh((skirtBodyInertia + gustL * 0.62 * physScale + bounceRecoil * 0.28) / 1.35),
+    34,
+    4.5,
     clampedDt
   );
   stepPendulum(
     state.skirtBack,
-    skirtBodyInertia * 1.15 + gustR * 0.72 * physScale - bounceRecoil * 0.3,
+    1.45 * Math.tanh((skirtBodyInertia * 1.18 + gustR * 0.78 * physScale - bounceRecoil * 0.32) / 1.45),
     24,
-    3.8,
+    3.9,
     clampedDt
   );
   stepPendulum(
@@ -287,18 +294,29 @@ export function stepPhysicsSolver(
   );
   state.ahoge = ah;
 
-  // Bust secondary spring
+  // BustPhysics V2: Weighty, breath-synchronized, 2x sub-stepped soft gravity spring.
+  // Driven strictly by natural ribcage breathing heave (-y on inhale), torso/hip sway inertia,
+  // and vertical bounce recoil — never jittered by tiny head/eye micro-movements.
   {
-    const targetY = (state.bounce.velY * 0.08 + velY * 0.0005 + params.breath * 0.015) * bustScale;
-    const targetX = (-velBodyX * 0.0018 - velX * 0.0004) * bustScale;
-    const k = 125;
-    const d = 9.5;
-    const accY = k * (targetY - state.bust.offsetY) - d * state.bust.velY;
-    const accX = k * (targetX - state.bust.offsetX) - d * state.bust.velX;
-    state.bust.velY += accY * clampedDt;
-    state.bust.offsetY += state.bust.velY * clampedDt;
-    state.bust.velX += accX * clampedDt;
-    state.bust.offsetX += state.bust.velX * clampedDt;
+    const breathHeave = -(params.breath - 0.5) * 0.088;
+    const bounceLag = Math.max(-0.22, Math.min(0.22, state.bounce.velY * 0.055));
+    const swayY = Math.abs(hipSway) * 0.012;
+    const targetY = (breathHeave + bounceLag + swayY) * bustScale;
+    const rawTargetX = (-velBodyX * 0.0022 - velHipSway * 0.068 - hipSway * 0.025) * bustScale;
+    const targetX = 0.14 * Math.tanh(rawTargetX / 0.14);
+
+    // Weighty natural frequency (~1.35 Hz) & smooth damping ratio (zeta ~0.64): zero high-freq jitter
+    const k = 72;
+    const d = 10.8;
+    const subDt = clampedDt * 0.5;
+    for (let s = 0; s < 2; s++) {
+      const accY = k * (targetY - state.bust.offsetY) - d * state.bust.velY;
+      const accX = k * (targetX - state.bust.offsetX) - d * state.bust.velX;
+      state.bust.velY += accY * subDt;
+      state.bust.offsetY = Math.max(-0.22, Math.min(0.22, state.bust.offsetY + state.bust.velY * subDt));
+      state.bust.velX += accX * subDt;
+      state.bust.offsetX = Math.max(-0.18, Math.min(0.18, state.bust.offsetX + state.bust.velX * subDt));
+    }
   }
 }
 
@@ -559,6 +577,100 @@ export function evaluateMotion(motionId: MotionId, t: number): Partial<RigParams
         cheekBlush: 0.34 * bell,
         armL: -0.55 * bell,
         armR: 0.55 * bell,
+      };
+    }
+    case 'hip_sway_groove': {
+      // Full-body Japanese S-curve contrapposto hip sway dance ("腰くねくね" + counter-tilted head, playful wink & skirt flare)
+      const groove = Math.sin(ct * Math.PI * 4.0);
+      const halfBeat = Math.sin(ct * Math.PI * 2.0);
+      const winkPeak = smoothstep(0.42, 0.52, ct) * (1 - smoothstep(0.62, 0.72, ct));
+      return {
+        hipSway: 0.95 * groove * bell,
+        bodyAngleX: -5.8 * groove * bell,
+        bodyAngleZ: -5.2 * groove * bell,
+        bodyAngleY: 2.2 * Math.abs(groove) * bell,
+        angleX: 11.5 * groove * bell,
+        angleZ: 9.5 * groove * bell,
+        angleY: 4.5 * Math.cos(ct * Math.PI * 4.0) * bell,
+        armL: (0.48 * groove + 0.22 * halfBeat) * bell,
+        armR: (0.48 * groove - 0.22 * halfBeat) * bell,
+        eyeBallX: -0.45 * groove * bell,
+        eyeLOpen: 1 - 0.92 * winkPeak,
+        eyeLSmile: Math.max(0.52 * bell, 0.95 * winkPeak),
+        eyeRSmile: 0.52 * bell,
+        mouthForm: 0.72 * bell,
+        mouthOpenY: 0.26 * Math.max(0, Math.sin(ct * Math.PI * 4.0)) * bell,
+        cheekBlush: 0.34 * bell,
+      };
+    }
+    case 'shy_peek': {
+      // Shy behind-back lean-in peek with inward contrapposto sway, rosy blush & crescent smile
+      const sway = Math.sin(ct * Math.PI * 2.0);
+      const peek = smoothstep(0.18, 0.45, ct) * (1 - smoothstep(0.72, 0.94, ct));
+      return {
+        hipSway: 0.58 * sway * bell,
+        bodyAngleX: -3.2 * sway * bell,
+        bodyAngleY: -4.8 * peek,
+        bodyAngleZ: -3.8 * sway * bell,
+        angleX: -8.5 * sway * bell,
+        angleY: 7.5 * peek,
+        angleZ: 12.5 * peek + 4.5 * sway * bell,
+        armL: -0.35 * peek,
+        armR: 0.35 * peek,
+        eyeLOpen: 1 - 0.82 * peek * smoothstep(0.35, 0.55, ct),
+        eyeROpen: 1 - 0.82 * peek * smoothstep(0.35, 0.55, ct),
+        eyeLSmile: 0.92 * peek,
+        eyeRSmile: 0.92 * peek,
+        eyeBallY: 0.36 * peek,
+        browY: 0.32 * peek,
+        mouthForm: 0.82 * peek,
+        mouthOpenY: 0.16 * peek,
+        cheekBlush: 0.65 * peek,
+      };
+    }
+    case 'runway_turn': {
+      // Dramatic 3/4 runway waist turn & alluring back-glance toward camera with sweeping hair/skirt trail
+      const turn = Math.sin(ct * Math.PI * 2.0);
+      const holdPose = smoothstep(0.16, 0.36, ct) * (1 - smoothstep(0.76, 0.95, ct));
+      return {
+        hipSway: 0.8 * turn * bell,
+        bodyAngleX: 11.5 * turn * bell,
+        bodyAngleZ: -4.8 * turn * bell,
+        bodyAngleY: 2.8 * holdPose,
+        angleX: -16.5 * turn * bell,
+        angleY: 4.5 * holdPose,
+        angleZ: 7.5 * turn * bell,
+        eyeBallX: 0.62 * turn * bell,
+        armL: -0.52 * turn * bell,
+        armR: 0.52 * turn * bell,
+        eyeLSmile: 0.38 * holdPose,
+        eyeRSmile: 0.38 * holdPose,
+        browY: 0.22 * holdPose,
+        mouthForm: 0.58 * holdPose,
+        cheekBlush: 0.24 * holdPose,
+      };
+    }
+    case 'wind_bloom': {
+      // Dramatic cinematic breeze sweeping long twin-tails & flaring skirt hem with serene eyes-closed breath
+      const gust = smoothstep(0.12, 0.38, ct) * (1 - smoothstep(0.72, 0.96, ct));
+      const flutter = Math.sin(ct * Math.PI * 5.0) * gust;
+      return {
+        wind: 1.85 * gust,
+        hipSway: 0.45 * Math.sin(ct * Math.PI * 1.5) * gust,
+        breath: clamp01(0.25 + 0.72 * gust),
+        bodyAngleX: 4.8 * gust + 1.2 * flutter,
+        bodyAngleZ: 3.4 * gust,
+        angleX: 10.5 * gust,
+        angleY: 6.5 * gust,
+        angleZ: -8.5 * gust,
+        armL: 0.35 * gust,
+        armR: 0.45 * gust,
+        eyeLOpen: 1 - 0.88 * gust,
+        eyeROpen: 1 - 0.88 * gust,
+        eyeLSmile: 0.62 * gust,
+        eyeRSmile: 0.62 * gust,
+        mouthForm: 0.48 * gust,
+        cheekBlush: 0.22 * gust,
       };
     }
   }
