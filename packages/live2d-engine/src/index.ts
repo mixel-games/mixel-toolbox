@@ -9,3 +9,6 @@ export * from './wardrobeSolver';
 export * from './webgl2Renderer';
 export * from './importers';
 export * from './psdWriter';
+export * from './virtualRoomMath';
+export * from './voiceScript';
+export * from './teaseDialogue';

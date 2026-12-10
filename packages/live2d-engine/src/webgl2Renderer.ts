@@ -34,6 +34,7 @@ import type {
   RectNorm,
   RigParams,
   RigPart,
+  RoomEnvironmentLight,
 } from './types';
 
 interface LoadedPartGPU {
@@ -107,6 +108,11 @@ const FRAG_SRC = `#version 300 es
   uniform float u_spark; // eye jewel / highlight sparkle boost
   uniform float u_glow; // subtle emissive accent glow (prism hairpins / neon accessories)
   uniform float u_cut; // alpha cutout threshold when writing hardware stencil masks
+  uniform vec3 u_envTint; // V3 3D room ambient color tint
+  uniform float u_envStrength; // ambient tint blend strength (0..0.35)
+  uniform vec4 u_rimColor; // V3 directional silhouette rim light (rgb + intensity)
+  uniform vec2 u_rimDir; // normalized UV light direction
+  uniform vec2 u_texelSize; // 1.0 / textureSize for smooth directional edge rim sampling
 
   in vec2 v_uv;
   in float v_alpha;
@@ -182,6 +188,18 @@ const FRAG_SRC = `#version 300 es
     if (u_glow > 0.001) {
       float cyanAccent = smoothstep(0.32, 0.85, straight.b) * smoothstep(0.30, 0.85, straight.g) * (1.0 - smoothstep(0.42, 0.82, straight.r));
       straight = min(vec3(1.0), straight + vec3(0.06, 0.22, 0.32) * cyanAccent * u_glow);
+    }
+    // V3 Real-Time 2D x 3D Virtual Room Ambient & Silhouette Rim Light Harmonization
+    if (u_envStrength > 0.001) {
+      vec3 tinted = straight * mix(vec3(1.0), u_envTint * 1.12, u_envStrength);
+      straight = mix(straight, clamp(tinted, 0.0, 1.0), 0.9);
+    }
+    if (u_rimColor.a > 0.002) {
+      vec2 stepUv = u_rimDir * u_texelSize;
+      float n1 = texture(u_tex, clamp(v_uv + stepUv * 2.2, vec2(0.0), vec2(1.0))).a;
+      float n2 = texture(u_tex, clamp(v_uv + stepUv * 5.2, vec2(0.0), vec2(1.0))).a;
+      float edgeMask = smoothstep(0.72, 0.06, min(n1, n2)) * smoothstep(0.18, 0.85, texColor.a);
+      straight = min(vec3(1.0), straight + u_rimColor.rgb * edgeMask * u_rimColor.a * 0.72);
     }
     outColor = vec4(straight * finalAlpha, finalAlpha);
   }
@@ -409,6 +427,18 @@ export function computeAttachmentAnchors(
   const browMidX = (lm.leftBrow.x + lm.rightBrow.x) * 0.5;
   const browMidY = (lm.leftBrow.y + lm.rightBrow.y) * 0.5;
 
+  // Body anchor follows torso sway, breath & bounce without head rotation
+  const bodyRefX = lm.bustCenter.x;
+  const bodyRefY = lm.bustCenter.y;
+  const bodyLift = Math.max(0, 1.0 - bodyRefY);
+  const [b0x, b0y] = rotateIsotropic(bodyRefX, bodyRefY - params.breath * 0.008, 0.5, 0.98, cosB, sinB, aspect);
+  const bodyAnchor: AttachmentAnchor = {
+    x: b0x + (params.bodyAngleX / 12.0) * 0.036 * bodyLift,
+    y: 0.98 + (b0y - (params.bodyAngleY / 10.0) * 0.028 * bodyLift - 0.98) * bounceSquash + bounceY,
+    rotationRad: bodyZRad,
+    scale: Math.max(0.08, rx * 2),
+  };
+
   return {
     head_top: makeAnchor(hc.x, Math.max(0.03, lm.bangsRoot.y - ry * 0.12), 0.055),
     temple_l: makeAnchor(hc.x - rx * 0.96, lm.leftBrow.y - ry * 0.16, 0.058),
@@ -417,6 +447,7 @@ export function computeAttachmentAnchors(
     cheek_r: makeAnchor(lm.rightCheek.x, lm.rightCheek.y, 0.038),
     eyes: makeAnchor(eyesMidX, eyesMidY, 0.052),
     brow_center: makeAnchor(browMidX, browMidY, 0.052),
+    body: bodyAnchor,
   };
 }
 
@@ -445,6 +476,11 @@ export class Live2DWebGL2Renderer {
   private uSpark: WebGLUniformLocation | null;
   private uGlow: WebGLUniformLocation | null;
   private uCut: WebGLUniformLocation | null;
+  private uEnvTint: WebGLUniformLocation | null;
+  private uEnvStrength: WebGLUniformLocation | null;
+  private uRimColor: WebGLUniformLocation | null;
+  private uRimDir: WebGLUniformLocation | null;
+  private uTexelSize: WebGLUniformLocation | null;
 
   private partCache = new Map<string, LoadedPartGPU>();
   private loadingKeys = new Set<string>();
@@ -511,6 +547,11 @@ export class Live2DWebGL2Renderer {
     this.uSpark = gl.getUniformLocation(program, 'u_spark');
     this.uGlow = gl.getUniformLocation(program, 'u_glow');
     this.uCut = gl.getUniformLocation(program, 'u_cut');
+    this.uEnvTint = gl.getUniformLocation(program, 'u_envTint');
+    this.uEnvStrength = gl.getUniformLocation(program, 'u_envStrength');
+    this.uRimColor = gl.getUniformLocation(program, 'u_rimColor');
+    this.uRimDir = gl.getUniformLocation(program, 'u_rimDir');
+    this.uTexelSize = gl.getUniformLocation(program, 'u_texelSize');
 
     this.blushPosBuf = gl.createBuffer()!;
     this.blushUvBuf = gl.createBuffer()!;
@@ -722,6 +763,7 @@ export class Live2DWebGL2Renderer {
       soloPartId?: string | null;
       animePassesEnabled?: boolean;
       softRig?: SoftPartsRigState | null;
+      envLight?: RoomEnvironmentLight | null;
     }
   ): void {
     const gl = this.gl;
@@ -957,17 +999,54 @@ export class Live2DWebGL2Renderer {
         part.role === 'twin_tail_r' ||
         part.role === 'accessory' ||
         part.role === 'ribbon';
+      const isOuterRimRole =
+        part.role === 'back_hair' ||
+        part.role === 'back_hair_mid' ||
+        part.role === 'back_hair_low' ||
+        part.role === 'twin_tail_l' ||
+        part.role === 'twin_tail_l_low' ||
+        part.role === 'twin_tail_r' ||
+        part.role === 'twin_tail_r_low' ||
+        part.role === 'front_hair' ||
+        part.role === 'side_hair_l' ||
+        part.role === 'side_hair_r' ||
+        part.role === 'body' ||
+        part.role === 'dress' ||
+        part.role === 'coat' ||
+        part.role === 'skirt_front' ||
+        part.role === 'head_base' ||
+        part.role === 'headwear' ||
+        part.role === 'wing_back';
+      const envL = options.envLight;
 
       gl.uniform1i(this.uMode, 0);
       gl.uniform1f(this.uOpacity, partOpacity);
       gl.uniform1f(this.uSpark, isEyeSparkRole ? eyeSparkBoost : 0);
       gl.uniform1f(this.uGlow, animeOn && isGlowAccentRole ? 0.32 * glowPulse : 0);
       gl.uniform1f(this.uCut, writeStencilId > 0 ? 0.08 : 0);
+      if (envL && (envL.ambientStrength > 0.001 || envL.rimStrength > 0.001)) {
+        gl.uniform3f(this.uEnvTint, envL.ambientRgb[0], envL.ambientRgb[1], envL.ambientRgb[2]);
+        gl.uniform1f(this.uEnvStrength, isEyeSparkRole ? envL.ambientStrength * 0.45 : envL.ambientStrength);
+        gl.uniform4f(
+          this.uRimColor,
+          envL.rimRgb[0],
+          envL.rimRgb[1],
+          envL.rimRgb[2],
+          isOuterRimRole ? envL.rimStrength : 0
+        );
+        gl.uniform2f(this.uRimDir, envL.rimDir[0], envL.rimDir[1]);
+        gl.uniform2f(this.uTexelSize, 1 / Math.max(16, gpu.imgWidth), 1 / Math.max(16, gpu.imgHeight));
+      } else {
+        gl.uniform1f(this.uEnvStrength, 0);
+        gl.uniform4f(this.uRimColor, 0, 0, 0, 0);
+      }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpu.triIndexBuffer);
       gl.drawElements(gl.TRIANGLES, gpu.triIndices.length, gl.UNSIGNED_SHORT, 0);
       gl.uniform1f(this.uSpark, 0);
       gl.uniform1f(this.uGlow, 0);
       gl.uniform1f(this.uCut, 0);
+      gl.uniform1f(this.uEnvStrength, 0);
+      gl.uniform4f(this.uRimColor, 0, 0, 0, 0);
 
       if (stencilOnlyForSolo) {
         gl.colorMask(true, true, true, true);

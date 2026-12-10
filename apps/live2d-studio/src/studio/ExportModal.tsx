@@ -28,6 +28,7 @@ import {
   exportMixelH5StarterZip,
   resolveShareSlugForModel,
 } from '../utils/mixelExporter';
+import { openObsPopoutWindow } from '../utils/obsBroadcast';
 
 interface ExportModalProps {
   t: StudioStrings;
@@ -322,11 +323,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </pre>
           </div>
 
-          {/* OBS Clean Green-Screen URL */}
+          {/* OBS Clean Green-Screen URL + 1-Click Pop-Out Studio Output */}
           <div className="rounded-xl p-3.5 bg-[var(--mx-bg-soft)] border border-[var(--mx-border)] space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--mx-text)]">
-              <Tv className="w-4 h-4 text-emerald-400" />
-              <span>{t.exportObsTitle}</span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--mx-text)]">
+                <Tv className="w-4 h-4 text-emerald-400" />
+                <span>{t.exportObsTitle}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openObsPopoutWindow({ aspect: '16:9', bg: 'chroma', modelId: model.id })}
+                  className="px-2 py-1 rounded-lg mx-btn-ghost text-[10.5px] font-semibold cursor-pointer"
+                >
+                  {t.obsPopout16x9}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openObsPopoutWindow({ aspect: '9:16', bg: 'chroma', modelId: model.id })}
+                  className="px-2 py-1 rounded-lg mx-btn-ghost text-[10.5px] font-semibold cursor-pointer"
+                >
+                  {t.obsPopout9x16}
+                </button>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <input

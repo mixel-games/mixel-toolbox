@@ -163,6 +163,34 @@ export interface StudioStrings {
   wardrobeEmptyTitle: string;
   wardrobeEmptyDesc: string;
   wardrobeSwitchSerenaBtn: string;
+  recolorStudioTitle: string;
+  recolorChannels: { hair: string; eyeL: string; eyeR: string; outfit: string; accent: string };
+  recolorHue: string;
+  recolorSat: string;
+  recolorLum: string;
+  recolorReset: string;
+  savedLooksTitle: string;
+  saveLookBtn: string;
+  aiWardrobeTitle: string;
+  aiWardrobeDesc: string;
+  aiWardrobePromptPlaceholder: string;
+  aiWardrobeGenerateBtn: string;
+  aiWardrobeBusy: string;
+  customPropsTitle: string;
+  customPropsUploadBtn: string;
+  customPropsDragHint: string;
+  customPropsPinLabel: string;
+  customPropsPinTargets: {
+    head_top: string;
+    temple_l: string;
+    temple_r: string;
+    eyes: string;
+    body: string;
+    stage: string;
+  };
+  customPropsScale: string;
+  customPropsRotate: string;
+  customPropsFlip: string;
   wardrobeSlots: Record<WardrobeSlotId, string>;
   armPoses: Record<ArmPoseId, string>;
 
@@ -179,6 +207,43 @@ export interface StudioStrings {
   ambientWind: string;
   stageBackdropTitle: string;
   stageBackdrops: Record<StageBackground, string>;
+  virtualRoomsTitle: string;
+  foregroundDeskToggle: string;
+  roomLightBlendLabel: string;
+  bgBlurLabel: string;
+  customBgUploadBtn: string;
+  // Phase A1: Audio Mixer, BGM, Ambience & Voice TTS Director
+  bgmQuickTooltip: string;
+  audioStudioTitle: string;
+  bgmPlayBtn: string;
+  bgmPauseBtn: string;
+  bgmAutoMatchRoom: string;
+  bgmUploadBtn: string;
+  ambienceTitle: string;
+  ambienceLabels: { none: string; rain: string; breeze_chime: string; cafe_vinyl: string; cosmic: string };
+  mixerBgmVol: string;
+  mixerAmbVol: string;
+  mixerVoiceVol: string;
+  mixerSfxVol: string;
+  voiceStudioTitle: string;
+  voiceModeBrowser: string;
+  voiceModeHosted: string;
+  voiceModeNeural: string;
+  voiceUploadClipBtn: string;
+  voiceScriptPlaceholder: string;
+  voiceSpeakBtn: string;
+  voiceStopBtn: string;
+  voiceReplayBtn: string;
+  voiceDownloadBtn: string;
+  voicePitch: string;
+  voiceRate: string;
+  voiceSystemVoice: string;
+  voiceTagHint: string;
+  voiceLangLabel: string;
+  voicePersonaLabel: string;
+  voiceTeaseOnClick: string;
+  voiceIntroBtn: string;
+  voiceHostedHint: string;
 
   // Rig & Tracking
   rigDebugTitle: string;
@@ -190,6 +255,28 @@ export interface StudioStrings {
   micLipSync: string;
   oneEuroSmoothing: string;
   calibrateNeutral: string;
+  vtuberStartCam: string;
+  vtuberStopCam: string;
+  vtuberAfkBadge: string;
+  vtuberCameraLabel: string;
+  vtuberMicLabel: string;
+  vtuberDefaultDevice: string;
+  vtuberPresets: { natural: string; expressive: string; steady: string };
+  vtuberHybridLip: string;
+  vtuberPositionParallax: string;
+  vtuberAfkSleep: string;
+  vtuberAutoEmotion: string;
+  vtuberMirrorCam: string;
+  vtuberInvertYaw: string;
+  vtuberHeadSens: string;
+  vtuberEyeSens: string;
+  vtuberMouthSens: string;
+  vtuberDeadzone: string;
+  obsPopoutTitle: string;
+  obsAspectGuide: string;
+  obsPopout16x9: string;
+  obsPopout9x16: string;
+  obsPopoutHint: string;
   anchorBanner: string;
   webglInitFailed: string;
   webcamStartFailed: string;
@@ -551,6 +638,34 @@ const EN: StudioStrings = {
   wardrobeEmptyTitle: 'Multi-Slot Dress-Up Not Enabled',
   wardrobeEmptyDesc: 'Switch to Serena Lite to try 9-slot modular outfits, HSL heterochromia contacts, and 4 articulated arm poses.',
   wardrobeSwitchSerenaBtn: 'Load Serena Lite',
+  recolorStudioTitle: 'Universal Live Recolor & Heterochromia',
+  recolorChannels: { hair: 'Hair', eyeL: 'Left Eye', eyeR: 'Right Eye', outfit: 'Outfit', accent: 'Accents' },
+  recolorHue: 'Hue Shift',
+  recolorSat: 'Saturation',
+  recolorLum: 'Brightness',
+  recolorReset: 'Reset Colors',
+  savedLooksTitle: 'Saved Looks',
+  saveLookBtn: '+ Save Look',
+  aiWardrobeTitle: 'AI 1-Click New Outfit / Headwear',
+  aiWardrobeDesc: 'Swap only the garment or headwear via Nano Banana 3 while keeping face, eyes & physics untouched.',
+  aiWardrobePromptPlaceholder: 'e.g. Cyberpunk neon tech hoodie with glowing cyan zipper...',
+  aiWardrobeGenerateBtn: 'Generate & Equip',
+  aiWardrobeBusy: 'Tailoring outfit...',
+  customPropsTitle: 'Streamer Props & Custom PNG Pin',
+  customPropsUploadBtn: '+ Upload PNG / GIF',
+  customPropsDragHint: 'Drag any prop directly on the stage to reposition.',
+  customPropsPinLabel: 'Pin To Anchor',
+  customPropsPinTargets: {
+    head_top: 'Head Crown',
+    temple_l: 'Left Temple',
+    temple_r: 'Right Temple',
+    eyes: 'Eyes',
+    body: 'Body / Chest',
+    stage: 'Fixed Foreground',
+  },
+  customPropsScale: 'Size',
+  customPropsRotate: 'Rotation',
+  customPropsFlip: 'Flip H',
   wardrobeSlots: {
     eyes: 'Gem Contacts / Heterochromia',
     hair: 'Hairstyle & Color',
@@ -586,7 +701,45 @@ const EN: StudioStrings = {
     grid: 'Alpha Grid',
     chroma: 'OBS Chroma Green',
     scene: '2.5D Sanctuary',
+    room3d: '3D Virtual Room',
+    custom: 'Custom Media',
   },
+  virtualRoomsTitle: '3D Virtual Streaming Rooms',
+  foregroundDeskToggle: 'Foreground Streaming Desk',
+  roomLightBlendLabel: '2D × 3D Rim Light Harmonize',
+  bgBlurLabel: 'Backdrop Bokeh Blur',
+  customBgUploadBtn: '+ Custom Image / MP4',
+  bgmQuickTooltip: 'Toggle scene BGM (auto-ducks on voice)',
+  audioStudioTitle: 'Studio BGM & Ambient Soundscape',
+  bgmPlayBtn: 'Play BGM',
+  bgmPauseBtn: 'Pause BGM',
+  bgmAutoMatchRoom: 'Auto-match BGM & Ambience to Room',
+  bgmUploadBtn: '+ Custom MP3',
+  ambienceTitle: 'Room Ambience (0 KB Synth)',
+  ambienceLabels: { none: 'Off', rain: 'Rain', breeze_chime: 'Chimes', cafe_vinyl: 'Vinyl', cosmic: 'Cosmic' },
+  mixerBgmVol: 'BGM Volume (Auto-Duck)',
+  mixerAmbVol: 'Ambience Volume',
+  mixerVoiceVol: 'Voice Volume',
+  mixerSfxVol: 'Touch SFX',
+  voiceStudioTitle: 'Voice TTS & Emotion Script',
+  voiceModeBrowser: 'Free Voice',
+  voiceModeHosted: 'Mixel AI (2✦)',
+  voiceModeNeural: 'BYOK / Local',
+  voiceUploadClipBtn: '+ Lip-Sync MP3',
+  voiceScriptPlaceholder: '[wink] ふふっ、やっと会いに来てくれたね？ Type Japanese or any language with [blush]/[pout]/[nod] cues...',
+  voiceSpeakBtn: 'Speak Line',
+  voiceStopBtn: 'Stop Voice',
+  voiceReplayBtn: 'Replay',
+  voiceDownloadBtn: 'Save MP3',
+  voicePitch: 'Pitch',
+  voiceRate: 'Speed',
+  voiceSystemVoice: 'System Voice',
+  voiceTagHint: 'Inline cues: [happy] [wink] [blush] [pout] [starstruck] [nod] [tilt] [hop]',
+  voiceLangLabel: 'Voice Language',
+  voicePersonaLabel: 'Anime Voice Persona',
+  voiceTeaseOnClick: 'Click Character to Tease (Random JA Lines)',
+  voiceIntroBtn: 'Say Hi (JA)',
+  voiceHostedHint: '2 AI Credits/line (auto-refund on error). Tuned cute & teasing Japanese anime voices.',
 
   rigDebugTitle: 'Rig Calibration & Mesh Debug',
   calibrateAnchors: '8-Pin Anchor Calibration',
@@ -597,6 +750,28 @@ const EN: StudioStrings = {
   micLipSync: 'Live Mic Lip-Sync',
   oneEuroSmoothing: 'One-Euro Smoothing',
   calibrateNeutral: 'Zero Neutral Pose',
+  vtuberStartCam: 'Start Webcam Tracking',
+  vtuberStopCam: 'Stop Webcam Tracking',
+  vtuberAfkBadge: 'AFK Sleep',
+  vtuberCameraLabel: 'Camera Device',
+  vtuberMicLabel: 'Microphone Device',
+  vtuberDefaultDevice: 'System Default',
+  vtuberPresets: { natural: 'Natural', expressive: 'Expressive', steady: 'Steady' },
+  vtuberHybridLip: 'Hybrid Cam + Mic 5-Vowel Lip-Sync',
+  vtuberPositionParallax: '6DoF Lean-In & Sway Parallax',
+  vtuberAfkSleep: 'AFK Auto-Sleep (3s Away)',
+  vtuberAutoEmotion: 'Auto Smile Sparkle & Puff',
+  vtuberMirrorCam: 'Mirror Camera',
+  vtuberInvertYaw: 'Invert Yaw',
+  vtuberHeadSens: 'Head Sensitivity',
+  vtuberEyeSens: 'Eye Sensitivity',
+  vtuberMouthSens: 'Mouth Sensitivity',
+  vtuberDeadzone: 'Neutral Deadzone',
+  obsPopoutTitle: 'OBS Live Pop-Out Output',
+  obsAspectGuide: 'Stream Frame Guide',
+  obsPopout16x9: 'Pop-Out 16:9 (OBS)',
+  obsPopout9x16: 'Pop-Out 9:16 (TikTok)',
+  obsPopoutHint: 'Mirrors live 60 FPS face tracking, expressions & props into a clean frameless window for OBS Window Capture.',
   anchorBanner: 'Anchor Edit Mode: Drag colored pins to align eyes, mouth, neck pivot & hair roots',
   webglInitFailed: 'WebGL2 Renderer Initialization Failed',
   webcamStartFailed: 'Camera failed to start. Check browser permissions or HTTPS.',
@@ -1006,6 +1181,34 @@ const ZH_CN: StudioStrings = {
   wardrobeEmptyTitle: '当前模型未启用多槽位换装',
   wardrobeEmptyDesc: '切换至 Serena Lite 示范模型即可体验 9 槽位自由混搭、异色美瞳 HSL 染色与 4 种可动手臂姿态。',
   wardrobeSwitchSerenaBtn: '切换到 Serena Lite',
+  recolorStudioTitle: '全角色实时染发 & 异色瞳调色盘',
+  recolorChannels: { hair: '发色', eyeL: '左瞳', eyeR: '右瞳', outfit: '服装', accent: '配饰' },
+  recolorHue: '色相偏移',
+  recolorSat: '饱和度',
+  recolorLum: '明度',
+  recolorReset: '重置配色',
+  savedLooksTitle: '已保存穿搭方案',
+  saveLookBtn: '+ 保存穿搭',
+  aiWardrobeTitle: 'AI 一键换新衣 / 头饰',
+  aiWardrobeDesc: '锁定原脸部与骨骼，调用 Nano Banana 3 只重绘替换服饰/头饰并自动加入可切换衣柜。',
+  aiWardrobePromptPlaceholder: '例如：赛博霓虹机能卫衣，带青色发光拉链...',
+  aiWardrobeGenerateBtn: '生成并试穿',
+  aiWardrobeBusy: 'AI 裁缝生成中...',
+  customPropsTitle: '主播挂件 & 自定义 PNG 锚点道具',
+  customPropsUploadBtn: '+ 上传 PNG / GIF',
+  customPropsDragHint: '点击道具后可直接在舞台画布上自由拖拽定位。',
+  customPropsPinLabel: '绑定随动部位',
+  customPropsPinTargets: {
+    head_top: '跟随头顶',
+    temple_l: '左太阳穴',
+    temple_r: '右太阳穴',
+    eyes: '跟随眼部',
+    body: '跟随躯干',
+    stage: '固定前景桌面',
+  },
+  customPropsScale: '大小',
+  customPropsRotate: '旋转',
+  customPropsFlip: '水平翻转',
   wardrobeSlots: {
     eyes: '宝石美瞳 / 异色瞳',
     hair: '发型与发色',
@@ -1041,7 +1244,45 @@ const ZH_CN: StudioStrings = {
     grid: '透明棋盘',
     chroma: 'OBS 绿幕',
     scene: '伪 3D 圣殿',
+    room3d: '3D 虚拟直播间',
+    custom: '自定义图/视频',
   },
+  virtualRoomsTitle: '3D 虚拟直播间场景',
+  foregroundDeskToggle: '前景主播书桌与键鼠层',
+  roomLightBlendLabel: '2D × 3D 环境轮廓光融合',
+  bgBlurLabel: '背景景深虚化 (Bokeh)',
+  customBgUploadBtn: '+ 上传背景图 / MP4',
+  bgmQuickTooltip: '一键播放/静音场景 BGM（说话自动压低）',
+  audioStudioTitle: '场景 BGM 与氛围白噪混音台',
+  bgmPlayBtn: '播放 BGM',
+  bgmPauseBtn: '暂停 BGM',
+  bgmAutoMatchRoom: '切换直播间自动匹配配乐与白噪',
+  bgmUploadBtn: '+ 自选 MP3',
+  ambienceTitle: '环境氛围音（零体积实时合成）',
+  ambienceLabels: { none: '关闭', rain: '雨声', breeze_chime: '风铃', cafe_vinyl: '黑胶', cosmic: '星空' },
+  mixerBgmVol: 'BGM 音量（说话自动避让）',
+  mixerAmbVol: '环境白噪音',
+  mixerVoiceVol: '角色语音音量',
+  mixerSfxVol: '摸头/捏脸微音效',
+  voiceStudioTitle: '语音 TTS 与情绪台词导演',
+  voiceModeBrowser: '免费语音',
+  voiceModeHosted: 'Mixel AI (2✦)',
+  voiceModeNeural: '自带 / 本地',
+  voiceUploadClipBtn: '+ 导入配音对口型',
+  voiceScriptPlaceholder: '[wink] ふふっ、やっと会いに来てくれたね？ 支持日语/多语种及 [blush]/[pout]/[nod] 标签...',
+  voiceSpeakBtn: '让角色开口说话',
+  voiceStopBtn: '停止发声',
+  voiceReplayBtn: '重播',
+  voiceDownloadBtn: '保存配音',
+  voicePitch: '音高 Pitch',
+  voiceRate: '语速 Speed',
+  voiceSystemVoice: '系统音色',
+  voiceTagHint: '支持行内导演标签：[happy] [wink] [blush] [pout] [starstruck] [nod] [tilt] [hop]',
+  voiceLangLabel: '配音语种',
+  voicePersonaLabel: '二次元挑逗声线',
+  voiceTeaseOnClick: '鼠标点击人物随机触发日语挑逗语音',
+  voiceIntroBtn: '日语打招呼',
+  voiceHostedHint: '每句仅消耗 2 积分（失败自动全额退还），内置可爱/御姐挑逗日语声线。',
 
   rigDebugTitle: '可视化绑骨与网格调试',
   calibrateAnchors: '8 点画布锚点校准',
@@ -1052,6 +1293,28 @@ const ZH_CN: StudioStrings = {
   micLipSync: '麦克风实时口型',
   oneEuroSmoothing: 'One-Euro 平滑度',
   calibrateNeutral: '归零中性基准',
+  vtuberStartCam: '开启摄像头实时动捕',
+  vtuberStopCam: '停止摄像头动捕',
+  vtuberAfkBadge: '离席休眠',
+  vtuberCameraLabel: '摄像头设备',
+  vtuberMicLabel: '麦克风设备',
+  vtuberDefaultDevice: '系统默认设备',
+  vtuberPresets: { natural: '自然流畅', expressive: '元气夸张', steady: '稳重防抖' },
+  vtuberHybridLip: '摄像头 + 5 元音麦混合口型',
+  vtuberPositionParallax: '6DoF 靠近缩放与平移视差',
+  vtuberAfkSleep: '离席自动休眠（3 秒无人脸）',
+  vtuberAutoEmotion: '大笑星芒 & 鼓腮自动联动',
+  vtuberMirrorCam: '镜像画面',
+  vtuberInvertYaw: '反转左右转头',
+  vtuberHeadSens: '头部灵敏度',
+  vtuberEyeSens: '眼部灵敏度',
+  vtuberMouthSens: '嘴型灵敏度',
+  vtuberDeadzone: '中心防抖死区',
+  obsPopoutTitle: 'OBS 独立纯净输出窗',
+  obsAspectGuide: '直播画幅安全框',
+  obsPopout16x9: '弹出 16:9 横屏 (OBS)',
+  obsPopout9x16: '弹出 9:16 竖屏 (抖音/Shorts)',
+  obsPopoutHint: '通过本地高速通道 60 FPS 实时镜像当前面捕、表情与贴纸到无 UI 纯净窗口，OBS 窗口采集即刻开播。',
   anchorBanner: '锚点校准模式：直接拖拽彩色控制点对齐双眼、嘴部、颈部枢纽与发根',
   webglInitFailed: 'WebGL2 渲染器初始化失败',
   webcamStartFailed: '摄像头启动失败，请确认权限或 HTTPS 环境',
@@ -1430,6 +1693,34 @@ const ZH_TW: StudioStrings = {
   wardrobeEmptyTitle: '目前模型未啟用多槽位換裝',
   wardrobeEmptyDesc: '切換至 Serena Lite 示範模型即可體驗 9 槽位自由混搭、異色美瞳 HSL 染色與 4 種可動手臂姿態。',
   wardrobeSwitchSerenaBtn: '切換到 Serena Lite',
+  recolorStudioTitle: '全角色即時染髮 & 異色瞳調色盤',
+  recolorChannels: { hair: '髮色', eyeL: '左瞳', eyeR: '右瞳', outfit: '服裝', accent: '配飾' },
+  recolorHue: '色相偏移',
+  recolorSat: '飽和度',
+  recolorLum: '明度',
+  recolorReset: '重設配色',
+  savedLooksTitle: '已儲存穿搭方案',
+  saveLookBtn: '+ 儲存穿搭',
+  aiWardrobeTitle: 'AI 一鍵換新衣 / 頭飾',
+  aiWardrobeDesc: '鎖定原臉部與骨骼，呼叫 Nano Banana 3 只重繪替換服飾/頭飾並自動加入可切換衣櫃。',
+  aiWardrobePromptPlaceholder: '例如：賽博霓虹機能連帽外套，帶青色發光拉鍊...',
+  aiWardrobeGenerateBtn: '生成並試穿',
+  aiWardrobeBusy: 'AI 裁縫生成中...',
+  customPropsTitle: '主播掛件 & 自訂 PNG 錨點道具',
+  customPropsUploadBtn: '+ 上傳 PNG / GIF',
+  customPropsDragHint: '點擊道具後可直接在舞台畫布上自由拖曳定位。',
+  customPropsPinLabel: '綁定隨動部位',
+  customPropsPinTargets: {
+    head_top: '跟隨頭頂',
+    temple_l: '左太陽穴',
+    temple_r: '右太陽穴',
+    eyes: '跟隨眼部',
+    body: '跟隨軀幹',
+    stage: '固定前景桌面',
+  },
+  customPropsScale: '大小',
+  customPropsRotate: '旋轉',
+  customPropsFlip: '水平翻轉',
   wardrobeSlots: {
     eyes: '寶石美瞳 / 異色瞳',
     hair: '髮型與髮色',
@@ -1453,7 +1744,43 @@ const ZH_TW: StudioStrings = {
   bustPhysics: '胸部 / 衣擺彈性',
   ambientWind: '舞台微風 Wind',
   stageBackdropTitle: '舞台背景與 OBS 綠幕',
-  stageBackdrops: { ink: '曜石暗夜台', paper: '畫廊暖紙', grid: '透明棋盤', chroma: 'OBS 綠幕', scene: '偽 3D 聖殿' },
+  stageBackdrops: { ink: '曜石暗夜台', paper: '畫廊暖紙', grid: '透明棋盤', chroma: 'OBS 綠幕', scene: '偽 3D 聖殿', room3d: '3D 虛擬直播間', custom: '自訂圖/影片' },
+  virtualRoomsTitle: '3D 虛擬直播間場景',
+  foregroundDeskToggle: '前景主播書桌與鍵鼠層',
+  roomLightBlendLabel: '2D × 3D 環境輪廓光融合',
+  bgBlurLabel: '背景景深虛化 (Bokeh)',
+  customBgUploadBtn: '+ 上傳背景圖 / MP4',
+  bgmQuickTooltip: '一鍵播放/靜音場景 BGM（說話自動壓低）',
+  audioStudioTitle: '場景 BGM 與氛圍白噪混音台',
+  bgmPlayBtn: '播放 BGM',
+  bgmPauseBtn: '暫停 BGM',
+  bgmAutoMatchRoom: '切換直播間自動配對配樂與白噪',
+  bgmUploadBtn: '+ 自選 MP3',
+  ambienceTitle: '環境氛圍音（零體積即時合成）',
+  ambienceLabels: { none: '關閉', rain: '雨聲', breeze_chime: '風鈴', cafe_vinyl: '黑膠', cosmic: '星空' },
+  mixerBgmVol: 'BGM 音量（說話自動避讓）',
+  mixerAmbVol: '環境白噪音',
+  mixerVoiceVol: '角色語音音量',
+  mixerSfxVol: '摸頭/捏臉微音效',
+  voiceStudioTitle: '語音 TTS 與情緒台詞導演',
+  voiceModeBrowser: '免費語音',
+  voiceModeHosted: 'Mixel AI (2✦)',
+  voiceModeNeural: '自帶 / 本機',
+  voiceUploadClipBtn: '+ 匯入配音對口型',
+  voiceScriptPlaceholder: '[wink] ふふっ、やっと会いに来てくれたね？ 支援日語/多語種與 [blush]/[pout]/[nod] 標籤...',
+  voiceSpeakBtn: '讓角色開口說話',
+  voiceStopBtn: '停止發聲',
+  voiceReplayBtn: '重播',
+  voiceDownloadBtn: '儲存配音',
+  voicePitch: '音高 Pitch',
+  voiceRate: '語速 Speed',
+  voiceSystemVoice: '系統音色',
+  voiceTagHint: '支援行內導演標籤：[happy] [wink] [blush] [pout] [starstruck] [nod] [tilt] [hop]',
+  voiceLangLabel: '配音語種',
+  voicePersonaLabel: '二次元挑逗聲線',
+  voiceTeaseOnClick: '滑鼠點擊人物隨機觸發日語挑逗語音',
+  voiceIntroBtn: '日語打招呼',
+  voiceHostedHint: '每句僅消耗 2 積分（失敗自動全額退還），內建可愛/御姐挑逗日語聲線。',
   rigDebugTitle: '視覺化綁骨與網格除錯',
   calibrateAnchors: '8 點畫布錨點校準',
   showMesh: '顯示變形網格 (M)',
@@ -1463,6 +1790,28 @@ const ZH_TW: StudioStrings = {
   micLipSync: '麥克風即時口型',
   oneEuroSmoothing: 'One-Euro 平滑度',
   calibrateNeutral: '歸零中性基準',
+  vtuberStartCam: '開啟攝影機即時動捕',
+  vtuberStopCam: '停止攝影機動捕',
+  vtuberAfkBadge: '離席休眠',
+  vtuberCameraLabel: '攝影機裝置',
+  vtuberMicLabel: '麥克風裝置',
+  vtuberDefaultDevice: '系統預設裝置',
+  vtuberPresets: { natural: '自然流暢', expressive: '元氣誇張', steady: '穩重防抖' },
+  vtuberHybridLip: '攝影機 + 5 母音麥混合口型',
+  vtuberPositionParallax: '6DoF 靠近縮放與平移視差',
+  vtuberAfkSleep: '離席自動休眠（3 秒無人臉）',
+  vtuberAutoEmotion: '大笑星芒 & 鼓腮自動連動',
+  vtuberMirrorCam: '鏡像畫面',
+  vtuberInvertYaw: '反轉左右轉頭',
+  vtuberHeadSens: '頭部靈敏度',
+  vtuberEyeSens: '眼部靈敏度',
+  vtuberMouthSens: '嘴型靈敏度',
+  vtuberDeadzone: '中心防抖死區',
+  obsPopoutTitle: 'OBS 獨立純淨輸出窗',
+  obsAspectGuide: '直播畫幅安全框',
+  obsPopout16x9: '彈出 16:9 橫屏 (OBS)',
+  obsPopout9x16: '彈出 9:16 豎屏 (Shorts)',
+  obsPopoutHint: '透過本機通道 60 FPS 即時鏡像面捕、表情與貼紙至無 UI 純淨視窗，OBS 視窗擷取即刻開播。',
   anchorBanner: '錨點校準模式：直接拖曳彩色控制點對齊雙眼、嘴部、頸部樞紐與髮根',
   webglInitFailed: 'WebGL2 渲染器初始化失敗',
   webcamStartFailed: '攝影機啟動失敗，請確認權限或 HTTPS 環境',
@@ -1817,6 +2166,34 @@ const JA: StudioStrings = {
   wardrobeEmptyTitle: '着せ替えスロット未対応モデル',
   wardrobeEmptyDesc: 'Serena Lite に切り替えると 9 スロット着せ替え、オッドアイ HSL 染色、4 種類の腕ポーズを体験できます。',
   wardrobeSwitchSerenaBtn: 'Serena Lite を開く',
+  recolorStudioTitle: '全キャラ対応カラー＆オッドアイ調整',
+  recolorChannels: { hair: '髪色', eyeL: '左瞳', eyeR: '右瞳', outfit: '衣装', accent: 'アクセ' },
+  recolorHue: '色相',
+  recolorSat: '彩度',
+  recolorLum: '明るさ',
+  recolorReset: '色を戻す',
+  savedLooksTitle: '保存済みコーデ',
+  saveLookBtn: '+ コーデ保存',
+  aiWardrobeTitle: 'AI ワンクリック新衣装 / 髪飾り',
+  aiWardrobeDesc: '顔・目・物理を維持したまま Nano Banana 3 で衣装や髪飾りだけを生成して着せ替えます。',
+  aiWardrobePromptPlaceholder: '例：ネオンシアン発光ジッパー付きサイバーパーカー...',
+  aiWardrobeGenerateBtn: '生成して着替える',
+  aiWardrobeBusy: '新衣装を生成中...',
+  customPropsTitle: '配信小物 & カスタム PNG ピン留め',
+  customPropsUploadBtn: '+ PNG / GIF 追加',
+  customPropsDragHint: 'ステージ上で小物を直接ドラッグして位置調整できます。',
+  customPropsPinLabel: '追従アンカー',
+  customPropsPinTargets: {
+    head_top: '頭頂に追従',
+    temple_l: '左こめかみ',
+    temple_r: '右こめかみ',
+    eyes: '目元に追従',
+    body: '体に追従',
+    stage: '手前固定（デスク）',
+  },
+  customPropsScale: 'サイズ',
+  customPropsRotate: '回転',
+  customPropsFlip: '左右反転',
   wardrobeSlots: {
     eyes: '宝石カラコン / オッドアイ',
     hair: 'ヘアスタイル＆カラー',
@@ -1841,7 +2218,43 @@ const JA: StudioStrings = {
   bustPhysics: '体・衣装の弾性',
   ambientWind: 'ステージの風',
   stageBackdropTitle: 'ステージ背景＆OBS 透過',
-  stageBackdrops: { ink: 'オブシディアン', paper: 'スタジオ紙', grid: '透過グリッド', chroma: 'OBS 緑幕', scene: '2.5D 聖堂' },
+  stageBackdrops: { ink: 'オブシディアン', paper: 'スタジオ紙', grid: '透過グリッド', chroma: 'OBS 緑幕', scene: '2.5D 聖堂', room3d: '3D 仮想部屋', custom: 'カスタム背景' },
+  virtualRoomsTitle: '3D バーチャル配信部屋',
+  foregroundDeskToggle: '手前配信デスクを表示',
+  roomLightBlendLabel: '2D × 3D 環境リムライト融合',
+  bgBlurLabel: '背景ボケ量 (Bokeh)',
+  customBgUploadBtn: '+ 画像 / MP4 背景',
+  bgmQuickTooltip: 'BGM 再生／ミュート（発話時は自動ダッキング）',
+  audioStudioTitle: 'スタジオ BGM ＆ 環境音ミキサー',
+  bgmPlayBtn: 'BGM 再生',
+  bgmPauseBtn: 'BGM 停止',
+  bgmAutoMatchRoom: '部屋に合わせて BGM・環境音を自動切替',
+  bgmUploadBtn: '+ MP3 追加',
+  ambienceTitle: '環境サウンド（リアルタイム合成）',
+  ambienceLabels: { none: 'オフ', rain: '雨音', breeze_chime: '風鈴', cafe_vinyl: 'レコード', cosmic: '宇宙' },
+  mixerBgmVol: 'BGM 音量（自動ダッキング）',
+  mixerAmbVol: '環境音音量',
+  mixerVoiceVol: 'ボイス音量',
+  mixerSfxVol: 'タッチ効果音',
+  voiceStudioTitle: '音声 TTS ＆ 感情台本ディレクター',
+  voiceModeBrowser: '無料ボイス',
+  voiceModeHosted: 'Mixel AI (2✦)',
+  voiceModeNeural: 'BYOK / ローカル',
+  voiceUploadClipBtn: '+ 音声で口パク',
+  voiceScriptPlaceholder: '[wink] ふふっ、やっと会いに来てくれたね？ [blush]/[pout]/[nod] タグで表情連動...',
+  voiceSpeakBtn: 'セリフを話す',
+  voiceStopBtn: '発話停止',
+  voiceReplayBtn: '再再生',
+  voiceDownloadBtn: 'MP3 保存',
+  voicePitch: '声の高さ',
+  voiceRate: '話す速さ',
+  voiceSystemVoice: 'システム音声',
+  voiceTagHint: '対応タグ：[happy] [wink] [blush] [pout] [starstruck] [nod] [tilt] [hop]',
+  voiceLangLabel: '発話言語',
+  voicePersonaLabel: 'キャラクター声質',
+  voiceTeaseOnClick: 'キャラをクリックしてランダム挑発ボイス',
+  voiceIntroBtn: '自己紹介 (JA)',
+  voiceHostedHint: '1セリフ 2 クレジット（失敗時全額返金）。甘え・小悪魔系の日本語アニメ声質。',
 
   rigDebugTitle: 'リグ調整＆メッシュ表示',
   calibrateAnchors: '8点アンカー編集',
@@ -1852,6 +2265,28 @@ const JA: StudioStrings = {
   micLipSync: 'マイクリップシンク',
   oneEuroSmoothing: 'One-Euro スムージング',
   calibrateNeutral: 'ニュートラル補正',
+  vtuberStartCam: 'Webカメラ顔認識を開始',
+  vtuberStopCam: '顔認識を停止',
+  vtuberAfkBadge: '離席スリープ',
+  vtuberCameraLabel: 'カメラデバイス',
+  vtuberMicLabel: 'マイクデバイス',
+  vtuberDefaultDevice: 'システム既定',
+  vtuberPresets: { natural: '自然', expressive: '豊か', steady: '安定' },
+  vtuberHybridLip: 'カメラ＋5母音マイク融合口パク',
+  vtuberPositionParallax: '6DoF 顔近づきズーム＆移動視差',
+  vtuberAfkSleep: '離席自動スリープ（3秒不在）',
+  vtuberAutoEmotion: '笑顔キラキラ＆頬ふくらみ連動',
+  vtuberMirrorCam: '左右ミラー',
+  vtuberInvertYaw: '左右向きを反転',
+  vtuberHeadSens: '頭の感度',
+  vtuberEyeSens: '目の感度',
+  vtuberMouthSens: '口の感度',
+  vtuberDeadzone: 'ニュートラルデッドゾーン',
+  obsPopoutTitle: 'OBS 独立クリーン出力ウィンドウ',
+  obsAspectGuide: '配信画角ガイド',
+  obsPopout16x9: '16:9 出力 (OBS)',
+  obsPopout9x16: '9:16 縦型出力 (Shorts)',
+  obsPopoutHint: '現在の顔認識・表情・アクセを 60 FPS で枠なしウィンドウへ同期出力。OBS ウィンドウキャプチャですぐ配信可能。',
   anchorBanner: 'アンカー編集モード：色付きピンをドラッグして目・口・首支点・髪根元を合わせます',
   webglInitFailed: 'WebGL2 レンダラーの初期化に失敗しました',
   webcamStartFailed: 'カメラを起動できませんでした。権限または HTTPS を確認してください。',
@@ -2226,6 +2661,34 @@ const KO: StudioStrings = {
   wardrobeEmptyTitle: '멀티 슬롯 코디 미지원 모델',
   wardrobeEmptyDesc: 'Serena Lite 모델로 전환하면 9슬롯 의상 교체, 오드아이 HSL 염색, 4가지 팔 포즈를 체험할 수 있습니다.',
   wardrobeSwitchSerenaBtn: 'Serena Lite 열기',
+  recolorStudioTitle: '범용 실시간 염색 & 오드아이 팔레트',
+  recolorChannels: { hair: '머리색', eyeL: '왼쪽 눈', eyeR: '오른쪽 눈', outfit: '의상', accent: '소품' },
+  recolorHue: '색조 이동',
+  recolorSat: '채도',
+  recolorLum: '밝기',
+  recolorReset: '색상 초기화',
+  savedLooksTitle: '저장된 코디',
+  saveLookBtn: '+ 코디 저장',
+  aiWardrobeTitle: 'AI 원클릭 새 의상 / 머리장식',
+  aiWardrobeDesc: '얼굴과 물리는 그대로 두고 Nano Banana 3로 의상·머리장식만 생성해 즉시 갈아입힙니다.',
+  aiWardrobePromptPlaceholder: '예: 사이버 네온 테크 후디, 발광 시안 지퍼...',
+  aiWardrobeGenerateBtn: '생성 후 착용',
+  aiWardrobeBusy: '의상 생성 중...',
+  customPropsTitle: '방송 소품 & 커스텀 PNG 핀 고정',
+  customPropsUploadBtn: '+ PNG / GIF 업로드',
+  customPropsDragHint: '무대 위에서 소품을 직접 드래그해 위치를 조절하세요.',
+  customPropsPinLabel: '고정 앵커',
+  customPropsPinTargets: {
+    head_top: '머리 위',
+    temple_l: '왼쪽 관자놀이',
+    temple_r: '오른쪽 관자놀이',
+    eyes: '눈 위치',
+    body: '몸통 추종',
+    stage: '전경 고정(데스크)',
+  },
+  customPropsScale: '크기',
+  customPropsRotate: '회전',
+  customPropsFlip: '좌우 반전',
   wardrobeSlots: {
     eyes: '보석 렌즈 / 오드아이',
     hair: '헤어스타일 & 컬러',
@@ -2250,7 +2713,43 @@ const KO: StudioStrings = {
   bustPhysics: '상체 / 의상 탄성',
   ambientWind: '스테이지 바람',
   stageBackdropTitle: '스테이지 배경 & OBS 크로마키',
-  stageBackdrops: { ink: '옵시디언 다크', paper: '갤러리 페이퍼', grid: '투명 그리드', chroma: 'OBS 크로마키', scene: '2.5D 성전' },
+  stageBackdrops: { ink: '옵시디언 다크', paper: '갤러리 페이퍼', grid: '투명 그리드', chroma: 'OBS 크로마키', scene: '2.5D 성전', room3d: '3D 가상 스튜디오', custom: '커스텀 배경' },
+  virtualRoomsTitle: '3D 가상 방송 스튜디오',
+  foregroundDeskToggle: '전경 방송 데스크 표시',
+  roomLightBlendLabel: '2D × 3D 림라이트 환경 융합',
+  bgBlurLabel: '배경 보케 블러',
+  customBgUploadBtn: '+ 이미지 / MP4 배경',
+  bgmQuickTooltip: '장면 BGM 재생/음소거 (말할 때 자동 볼륨 낮춤)',
+  audioStudioTitle: '스튜디오 BGM & 앰비언스 믹서',
+  bgmPlayBtn: 'BGM 재생',
+  bgmPauseBtn: 'BGM 정지',
+  bgmAutoMatchRoom: '스튜디오 방에 맞춰 BGM·환경음 자동 전환',
+  bgmUploadBtn: '+ MP3 업로드',
+  ambienceTitle: '환경 사운드 (실시간 합성)',
+  ambienceLabels: { none: '끄기', rain: '빗소리', breeze_chime: '풍경소리', cafe_vinyl: '바이닐', cosmic: '우주' },
+  mixerBgmVol: 'BGM 볼륨 (자동 더킹)',
+  mixerAmbVol: '환경음 볼륨',
+  mixerVoiceVol: '음성 볼륨',
+  mixerSfxVol: '터치 효과음',
+  voiceStudioTitle: '음성 TTS & 감정 대본 디렉터',
+  voiceModeBrowser: '무료 음성',
+  voiceModeHosted: 'Mixel AI (2✦)',
+  voiceModeNeural: 'BYOK / 로컬',
+  voiceUploadClipBtn: '+ 음성 립싱크',
+  voiceScriptPlaceholder: '[wink] ふふっ、やっと会いに来てくれたね？ [blush]/[pout]/[nod] 태그 지원...',
+  voiceSpeakBtn: '대사 말하기',
+  voiceStopBtn: '음성 중지',
+  voiceReplayBtn: '다시 듣기',
+  voiceDownloadBtn: 'MP3 저장',
+  voicePitch: '음높이',
+  voiceRate: '속도',
+  voiceSystemVoice: '시스템 음성',
+  voiceTagHint: '인라인 태그: [happy] [wink] [blush] [pout] [starstruck] [nod] [tilt] [hop]',
+  voiceLangLabel: '음성 언어',
+  voicePersonaLabel: '애니 캐릭터 보이스',
+  voiceTeaseOnClick: '캐릭터 클릭 시 랜덤 일본어 장난 보이스',
+  voiceIntroBtn: '일본어 인사',
+  voiceHostedHint: '대사당 2 크레딧(오류 시 전액 환불). 귀엽고 장난스러운 일본어 애니 보이스.',
 
   rigDebugTitle: '리깅 보정 & 메시 디버그',
   calibrateAnchors: '8점 앵커 보정',
@@ -2261,6 +2760,28 @@ const KO: StudioStrings = {
   micLipSync: '마이크 실시간 립싱크',
   oneEuroSmoothing: 'One-Euro 스무딩',
   calibrateNeutral: '중립 자세 보정',
+  vtuberStartCam: '웹캠 실시간 트래킹 시작',
+  vtuberStopCam: '웹캠 트래킹 중지',
+  vtuberAfkBadge: '자리비움 수면',
+  vtuberCameraLabel: '카메라 장치',
+  vtuberMicLabel: '마이크 장치',
+  vtuberDefaultDevice: '시스템 기본값',
+  vtuberPresets: { natural: '자연스러움', expressive: '풍부함', steady: '안정적' },
+  vtuberHybridLip: '웹캠 + 5모음 마이크 하이브리드 립싱크',
+  vtuberPositionParallax: '6DoF 근접 줌 & 이동 시차',
+  vtuberAfkSleep: '자리비움 자동 수면 (3초 부재)',
+  vtuberAutoEmotion: '미소 별빛 & 볼빵빵 자동 연동',
+  vtuberMirrorCam: '카메라 좌우 반전',
+  vtuberInvertYaw: '좌우 회전 반전',
+  vtuberHeadSens: '머리 감도',
+  vtuberEyeSens: '눈 감도',
+  vtuberMouthSens: '입 감도',
+  vtuberDeadzone: '중립 데드존',
+  obsPopoutTitle: 'OBS 독립 클린 출력 창',
+  obsAspectGuide: '방송 프레임 가이드',
+  obsPopout16x9: '16:9 팝아웃 (OBS)',
+  obsPopout9x16: '9:16 세로 팝아웃 (쇼츠)',
+  obsPopoutHint: '실시간 60 FPS 페이스트랙·표정·소품을 UI 없는 창으로 미러링합니다. OBS 윈도우 캡처로 바로 방송하세요.',
   anchorBanner: '앵커 보정 모드: 컬러 핀을 드래그해 눈·입·목 축·머리 뿌리를 맞추세요',
   webglInitFailed: 'WebGL2 렌더러 초기화 실패',
   webcamStartFailed: '카메라를 시작할 수 없습니다. 권한 또는 HTTPS 환경을 확인하세요.',

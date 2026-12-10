@@ -23,18 +23,26 @@ interface CropRect {
   sh: number;
 }
 
-function pickSupportedMimeType(): { mimeType: string; ext: 'mp4' | 'webm' } {
+function pickSupportedMimeType(hasAudio: boolean): { mimeType: string; ext: 'mp4' | 'webm' } {
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('MediaRecorder video recording is not supported in this browser. Please use Chrome, Edge, or Safari.');
   }
-  const candidates: Array<{ mimeType: string; ext: 'mp4' | 'webm' }> = [
-    { mimeType: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
-    { mimeType: 'video/mp4;codecs=h264', ext: 'mp4' },
-    { mimeType: 'video/mp4', ext: 'mp4' },
-    { mimeType: 'video/webm;codecs=vp9', ext: 'webm' },
-    { mimeType: 'video/webm;codecs=vp8', ext: 'webm' },
-    { mimeType: 'video/webm', ext: 'webm' },
-  ];
+  const candidates: Array<{ mimeType: string; ext: 'mp4' | 'webm' }> = hasAudio
+    ? [
+        { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+        { mimeType: 'video/mp4', ext: 'mp4' },
+        { mimeType: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+        { mimeType: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+        { mimeType: 'video/webm', ext: 'webm' },
+      ]
+    : [
+        { mimeType: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+        { mimeType: 'video/mp4;codecs=h264', ext: 'mp4' },
+        { mimeType: 'video/mp4', ext: 'mp4' },
+        { mimeType: 'video/webm;codecs=vp9', ext: 'webm' },
+        { mimeType: 'video/webm;codecs=vp8', ext: 'webm' },
+        { mimeType: 'video/webm', ext: 'webm' },
+      ];
   for (const c of candidates) {
     try {
       if (MediaRecorder.isTypeSupported(c.mimeType)) return c;
@@ -335,9 +343,11 @@ export class StageVideoRecorder {
     webglCanvas: HTMLCanvasElement,
     model: AvatarModel,
     camera: CameraTransform,
-    background: StageBackground
+    background: StageBackground,
+    audioStream?: MediaStream | null
   ) {
-    const { mimeType, ext } = pickSupportedMimeType();
+    const audioTracks = audioStream ? audioStream.getAudioTracks().filter((t) => t.readyState === 'live') : [];
+    const { mimeType, ext } = pickSupportedMimeType(audioTracks.length > 0);
     this.mimeType = mimeType;
     this.ext = ext;
 
@@ -358,9 +368,14 @@ export class StageVideoRecorder {
     // Draw initial frame immediately before starting MediaRecorder so frame 0 is never blank
     this.drawFrame(webglCanvas);
 
-    this.stream = this.recCanvas.captureStream(30);
+    const videoStream = this.recCanvas.captureStream(30);
+    this.stream =
+      audioTracks.length > 0
+        ? new MediaStream([...videoStream.getVideoTracks(), ...audioTracks.map((t) => t.clone())])
+        : videoStream;
     const recorderOpts: MediaRecorderOptions = {
       videoBitsPerSecond: 6_000_000,
+      ...(audioTracks.length > 0 ? { audioBitsPerSecond: 192_000 } : {}),
     };
     if (this.mimeType) {
       recorderOpts.mimeType = this.mimeType;

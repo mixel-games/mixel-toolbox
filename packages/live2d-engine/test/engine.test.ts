@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  appendGeneratedWardrobeItem,
   applyTouchReactionToParams,
   buildHeadWarpCage,
+  combineHslTints,
   computeAttachmentAnchors,
   convertLangCoreManifestToModel,
   convertLobeHubManifestToModel,
@@ -13,6 +15,7 @@ import {
   DEFAULT_LANDMARKS,
   DEFAULT_RIG_PARAMS,
   encodeLayeredPsd,
+  estimateSyllableVowel,
   evalBezierPath1D,
   evalCubicWarpDelta,
   evalHeadWarpCage,
@@ -23,6 +26,7 @@ import {
   evaluateOrganicIdle,
   evaluateSoftPartsDisplacement,
   EXPRESSION_PRESETS,
+  getVirtualRoomPreset,
   inferRoleFromLangCoreId,
   mapCubismParamsToRig,
   MOTION_PRESETS,
@@ -30,21 +34,31 @@ import {
   OneEuroFilter,
   packBitsDecodeRow,
   packBitsEncodeRow,
+  parseVoiceScript,
+  project3DPoint,
   resolveExpressionOverrides,
   resolveLive2DPsdGroup,
+  resolveRecolorChannelForRole,
+  resolveRoomAudioDefaults,
   resolveSoftPartsForModel,
+  resolveVoiceProfileForModel,
   rotateIsotropic,
+  scaleRoomEnvironmentLight,
   SHOWREEL_PRESETS,
   solveWardrobeParts,
+  stepAudioEqBars,
   stepBlinkDirector,
   stepPhysicsSolver,
   stepSoftPartsRig,
+  TeaseDialoguePicker,
   touchSoftCheekDown,
   touchSoftCheekMove,
   touchSoftCheekUp,
   triggerBounceImpulse,
   triggerHeadPatImpulse,
   triggerManualBlink,
+  UNIVERSAL_COLOR_PRESETS,
+  VIRTUAL_ROOM_PRESETS,
   type AvatarModel,
 } from '../src/index.ts';
 
@@ -521,4 +535,160 @@ test('P4 Layered PSD Writer: PackBits RLE round-trip, valid 8BPS binary structur
   const imgDataOffset = 38 + layerMaskLen;
   assert.equal(dv.getUint16(imgDataOffset, false), 1, 'Composite image data should use PackBits RLE');
   assert.ok(psd.byteLength > imgDataOffset + 2 + 4 * 16 * 2);
+});
+
+test('V2 Universal Live Recolor, Heterochromia, Body Anchor & AI Wardrobe Append work on any model', () => {
+  assert.ok(UNIVERSAL_COLOR_PRESETS.length >= 6);
+  assert.equal(resolveRecolorChannelForRole('front_hair'), 'hair');
+  assert.equal(resolveRecolorChannelForRole('eye_l_pupil'), 'eyeL');
+  assert.equal(resolveRecolorChannelForRole('eye_r_pupil'), 'eyeR');
+  assert.equal(resolveRecolorChannelForRole('body'), 'outfit');
+  assert.equal(resolveRecolorChannelForRole('ribbon'), 'accent');
+
+  // Model WITHOUT any pre-defined `wardrobe` (like Mixel-Chan or user uploads!)
+  const baseModel: AvatarModel = {
+    id: 'test-universal',
+    name: 'UniversalTest',
+    sourceImageUrl: '',
+    width: 1024,
+    height: 1536,
+    landmarks: DEFAULT_LANDMARKS,
+    createdWith: 'preset',
+    createdAt: Date.now(),
+    parts: [
+      { id: 'body', name: 'Body', role: 'body', imageUrl: 'b.png', zIndex: 25, visible: true, opacity: 1, depth: -0.1, pivot: { x: 0.5, y: 0.5 }, bounds: { x: 0, y: 0, w: 1, h: 1 }, meshCols: 8, meshRows: 8, physicsWeight: 0, followHead: 0, source: 'preset' },
+      { id: 'eye_l', name: 'Eye L', role: 'eye_l_pupil', imageUrl: 'el.png', zIndex: 51, visible: true, opacity: 1, depth: 0.3, pivot: { x: 0.43, y: 0.25 }, bounds: { x: 0, y: 0, w: 1, h: 1 }, meshCols: 8, meshRows: 8, physicsWeight: 0, followHead: 1, source: 'preset' },
+      { id: 'eye_r', name: 'Eye R', role: 'eye_r_pupil', imageUrl: 'er.png', zIndex: 52, visible: true, opacity: 1, depth: 0.3, pivot: { x: 0.57, y: 0.25 }, bounds: { x: 0, y: 0, w: 1, h: 1 }, meshCols: 8, meshRows: 8, physicsWeight: 0, followHead: 1, source: 'preset' },
+      { id: 'bangs', name: 'Bangs', role: 'front_hair', imageUrl: 'fh.png', zIndex: 70, visible: true, opacity: 1, depth: 0.5, pivot: { x: 0.5, y: 0.1 }, bounds: { x: 0, y: 0, w: 1, h: 1 }, meshCols: 8, meshRows: 8, physicsWeight: 0.4, followHead: 1, source: 'preset' },
+    ],
+  };
+
+  // Universal Cyber Mint palette applies hair dye + L/R heterochromia eyes + outfit tint!
+  const cyber = UNIVERSAL_COLOR_PRESETS.find((p) => p.id === 'cyber_mint')!;
+  const solved = solveWardrobeParts(baseModel, {
+    equipped: {},
+    armPose: 'default',
+    recolor: cyber.recolor,
+  });
+  const eyeL = solved.parts.find((p) => p.id === 'eye_l')!;
+  const eyeR = solved.parts.find((p) => p.id === 'eye_r')!;
+  const bangs = solved.parts.find((p) => p.id === 'bangs')!;
+  assert.notEqual(eyeL.tint?.hueShift, eyeR.tint?.hueShift, 'Heterochromia must produce distinct L/R tints');
+  assert.equal(bangs.tint?.hueShift, cyber.recolor.hair!.hueShift);
+
+  // Combining two HSL tints wraps cleanly into [-180, 180]
+  const combined = combineHslTints({ hueShift: 150, satScale: 1.2, lumScale: 1.0 }, { hueShift: 60, satScale: 1.0, lumScale: 1.0 });
+  assert.ok(combined && combined.hueShift === -150);
+
+  // AI 1-Click Outfit Swap appends a toggleable wardrobe item while keeping Original switchable!
+  const { model: withAiOutfit, itemId } = appendGeneratedWardrobeItem(baseModel, 'dress', 'Cyber Hoodie', {
+    id: 'ai_hoodie',
+    name: 'Cyber Hoodie',
+    role: 'dress',
+    imageUrl: 'data:image/png;base64,AA==',
+    zIndex: 26,
+    visible: true,
+    opacity: 1,
+    depth: 0.04,
+    pivot: DEFAULT_LANDMARKS.headPivot,
+    bounds: { x: 0, y: 0, w: 1, h: 1 },
+    meshCols: 14,
+    meshRows: 18,
+    physicsWeight: 0.4,
+    followHead: 0.04,
+    source: 'nano-banana-3',
+  });
+  assert.ok(withAiOutfit.wardrobe?.slots.includes('dress'));
+  assert.equal(withAiOutfit.wardrobe?.items.filter((i) => i.slot === 'dress').length, 2, 'Must keep Original + new AI item');
+  const equippedAi = solveWardrobeParts(withAiOutfit, {
+    equipped: { dress: itemId },
+    armPose: 'default',
+  });
+  assert.equal(equippedAi.parts.find((p) => p.id === 'body')?.visible, false, 'Original body hides when AI dress equipped');
+  assert.equal(equippedAi.parts.find((p) => p.wardrobeItemId === itemId)?.visible, true);
+
+  // Body attachment anchor projects cleanly
+  const solver = createPhysicsSolver();
+  const anchors = computeAttachmentAnchors(baseModel, { ...DEFAULT_RIG_PARAMS, bodyAngleZ: 8 }, solver.state);
+  assert.ok(Number.isFinite(anchors.body.x) && Number.isFinite(anchors.body.y));
+  assert.ok(anchors.body.rotationRad > 0.05);
+});
+
+test('V3 Virtual 3D Room perspective projection, audio EQ response, and 2D x 3D light harmonization', () => {
+  assert.equal(VIRTUAL_ROOM_PRESETS.length, 6);
+  for (const room of VIRTUAL_ROOM_PRESETS) {
+    assert.ok(room.backdropUrl.startsWith('./rooms/') && room.backdropUrl.endsWith('.webp'));
+  }
+  const cyber = getVirtualRoomPreset('cyber_desk');
+  assert.equal(cyber.id, 'cyber_desk');
+
+  const cam = { x: 0, y: 0, z: 0, yawRad: 0, pitchRad: 0, fovScale: 1.0 };
+  const nearPt = project3DPoint(1, 0, 2, cam, 1280, 720);
+  const farPt = project3DPoint(1, 0, 6, cam, 1280, 720);
+  assert.equal(nearPt.visible, true);
+  assert.equal(farPt.visible, true);
+  assert.ok(nearPt.x > farPt.x, 'Nearer 3D points should project farther from center than distant points');
+  assert.ok(nearPt.scale > farPt.scale);
+
+  // Behind-camera point should cull cleanly
+  const behind = project3DPoint(0, 0, -1, cam, 1280, 720);
+  assert.equal(behind.visible, false);
+
+  // Audio-reactive EQ bars respond smoothly to speech energy and stay in [0, 1]
+  const bars = new Float32Array(16);
+  for (let i = 0; i < 20; i++) {
+    stepAudioEqBars(bars, 0.85, i * 0.03, 0.03);
+  }
+  const avgActive = bars.reduce((a, b) => a + b, 0) / bars.length;
+  assert.ok(avgActive > 0.35 && avgActive <= 1.0);
+
+  // Scaled rim/ambient light scales cleanly with blend slider
+  const scaled = scaleRoomEnvironmentLight(cyber.envLight, 0.5);
+  assert.ok(Math.abs(scaled.rimStrength - cyber.envLight.rimStrength * 0.5) < 1e-6);
+});
+
+test('A1 Voice Script Parser extracts inline emotion/motion cues, vowel heuristics, and 6-room BGM map', () => {
+  const parsed = parseVoiceScript('[happy][nod] Hello everyone! [wink] Did you pinch my cheeks? [pout][hop]');
+  assert.equal(parsed.plainText, 'Hello everyone! Did you pinch my cheeks?');
+  assert.equal(parsed.cues.length, 5);
+  assert.equal(parsed.cues[0].kind, 'expression');
+  assert.equal(parsed.cues[0].id, 'happy');
+  assert.equal(parsed.cues[1].kind, 'motion');
+  assert.equal(parsed.cues[1].id, 'nod');
+  assert.equal(parsed.cues[2].id, 'wink');
+  assert.ok(parsed.cues[2].progress > 0.25 && parsed.cues[2].progress < 0.65);
+  assert.equal(parsed.cues[4].id, 'bounce');
+
+  assert.equal(estimateSyllableVowel('おはいよう'), 'O');
+  assert.equal(estimateSyllableVowel('あ'), 'A');
+  assert.equal(estimateSyllableVowel('see'), 'E');
+  assert.equal(estimateSyllableVowel('moon'), 'O');
+
+  const rainy = resolveRoomAudioDefaults('room3d', 'rainy_cafe');
+  assert.equal(rainy.trackId, 'lofi-2');
+  assert.equal(rainy.ambience, 'rain');
+  const sakura = resolveRoomAudioDefaults('room3d', 'sakura_shrine');
+  assert.equal(sakura.trackId, 'guofeng-1');
+  assert.equal(sakura.ambience, 'breeze_chime');
+});
+
+test('A2 Japanese TeaseDialoguePicker resolves distinct character profiles and prevents back-to-back repeats', () => {
+  const mcProf = resolveVoiceProfileForModel('preset-mixel-chan');
+  const srProf = resolveVoiceProfileForModel('preset-serena-lite');
+  assert.equal(mcProf.defaultLang, 'ja-JP');
+  assert.equal(mcProf.hostedVoiceId, 'mixel_cute_ja');
+  assert.equal(srProf.hostedVoiceId, 'serena_tease_ja');
+  assert.ok(mcProf.browserPitch > srProf.browserPitch, 'Mixel-Chan should have higher cute pitch than Serena');
+
+  const picker = new TeaseDialoguePicker();
+  const first = picker.pick('preset-mixel-chan', 'body_tease', 1000);
+  assert.ok(first && first.jaScript.includes('['), 'Tease line should include inline emotion/motion cues');
+  // Cooldown blocks rapid spam within 1.1s
+  assert.equal(picker.pick('preset-mixel-chan', 'body_tease', 1400), null);
+  // After cooldown, never repeats exact same line back-to-back
+  const second = picker.pick('preset-mixel-chan', 'body_tease', 3000);
+  assert.ok(second && second.id !== first.id);
+  // High-priority cheek_puffed bypasses cooldown cleanly
+  const puffed = picker.pick('preset-mixel-chan', 'cheek_puffed', 3100);
+  assert.ok(puffed && puffed.jaScript.length > 5);
 });

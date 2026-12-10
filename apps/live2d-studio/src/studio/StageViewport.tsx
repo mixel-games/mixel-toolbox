@@ -9,9 +9,11 @@ import {
   evaluateAttendPointer,
   evaluateMotion,
   evaluateOrganicBreath,
+  getVirtualRoomPreset,
   Live2DWebGL2Renderer,
   MOTION_PRESETS,
   resolveSoftPartsForModel,
+  scaleRoomEnvironmentLight,
   stepBlinkDirector,
   stepIdleDirector,
   stepPhysicsSolver,
@@ -26,20 +28,27 @@ import {
   type AvatarModel,
   type CameraPresetId,
   type CameraTransform,
+  type CustomStageProp,
   type FaceTrackingConfig,
   type MocapFrame,
   type MotionId,
+  type Pseudo3DLayer,
   type RigParams,
   type RigPart,
+  type RoomEnvironmentLight,
   type SoftPartsRigState,
   type StageStickerId,
   type TouchReactionMood,
   type TrackingTelemetry,
   type ViewerSettings,
+  type VirtualRoomId,
 } from '@mixel/live2d-engine';
 import {
   AudioLipSyncAnalyzer,
+  createAfkSleepState,
   drawPrivacyPointCloud,
+  fuseHybridLipSync,
+  stepAfkSleepState,
   WebcamFaceTracker,
 } from '@mixel/live2d-tracker';
 import type { StudioStrings } from '../i18n/translations';
@@ -48,7 +57,27 @@ import {
   type RecordingResult,
   type RecordingStartInfo,
 } from '../utils/stageRecorder';
+import { OBS_CHANNEL_NAME, type ObsSyncMessage } from '../utils/obsBroadcast';
+import { studioAudioEngine } from '../utils/studioAudioEngine';
+import { CustomPropsOverlay } from './CustomPropsOverlay';
+import { ForegroundDeskOverlay } from './ForegroundDeskOverlay';
 import { StageStickersOverlay, STICKER_META_BY_ID } from './StageStickersOverlay';
+import { Virtual3DRoomCanvas } from './Virtual3DRoomCanvas';
+
+const DEFAULT_SANCTUARY_LAYERS: Pseudo3DLayer[] = [
+  { id: 'sky', imageUrl: './models/serena-lite/scene/gothic_l0_sky.webp', parallaxX: 0.012, parallaxY: 0.008 },
+  { id: 'arch', imageUrl: './models/serena-lite/scene/gothic_l1_arch.webp', parallaxX: 0.028, parallaxY: 0.016 },
+  { id: 'dais', imageUrl: './models/serena-lite/scene/gothic_l2_dais.webp', parallaxX: 0.045, parallaxY: 0.022 },
+  { id: 'fg', imageUrl: './models/serena-lite/scene/gothic_l3_fg.webp', parallaxX: 0.068, parallaxY: 0.03 },
+];
+
+const SANCTUARY_ENV_LIGHT: RoomEnvironmentLight = {
+  ambientRgb: [0.95, 0.82, 0.72],
+  ambientStrength: 0.11,
+  rimRgb: [0.92, 0.76, 0.54],
+  rimStrength: 0.45,
+  rimDir: [-0.6, -0.8],
+};
 
 export interface StageViewportHandle {
   startRecording: () => RecordingStartInfo;
@@ -70,19 +99,38 @@ interface StageViewportProps {
   trackingConfig: FaceTrackingConfig;
   activeMotion: { id: MotionId; startedAt: number } | null;
   activeStickers?: StageStickerId[];
+  customProps?: CustomStageProp[];
+  selectedPropId?: string | null;
+  customBgMedia?: { url: string; kind: 'image' | 'video' } | null;
   isRecording?: boolean;
   blinkSlowMo?: boolean;
   highlightedPartId: string | null;
   soloPartId?: string | null;
   resetCameraTrigger: number;
   cleanMode?: boolean;
+  obsOutMode?: boolean;
   onFpsUpdate: (fps: number) => void;
   onIdleActChange?: (actId: string | null) => void;
   onTelemetryUpdate?: (telemetry: TrackingTelemetry) => void;
   onWebcamError?: (err: string | null) => void;
   onMicError?: (err: string | null) => void;
   onHeadPat?: () => void;
+  onBodyTease?: () => void;
   onCheekReaction?: (mood: TouchReactionMood) => void;
+  activeDialogue?: { jaText: string; subtitle?: string } | null;
+  onSelectProp?: (id: string | null) => void;
+  onUpdateProp?: (id: string, patch: Partial<CustomStageProp>) => void;
+  onObsSyncState?: (patch: {
+    modelId?: string;
+    background?: ViewerSettings['background'];
+    lighting?: ViewerSettings['lighting'];
+    virtualRoom?: VirtualRoomId;
+    roomLightBlend?: number;
+    showForegroundDesk?: boolean;
+    bgBlur?: number;
+    stickers?: StageStickerId[];
+    customProps?: CustomStageProp[];
+  }) => void;
   onLandmarksChange: (next: AvatarLandmarks) => void;
   onMotionComplete: () => void;
 }
@@ -163,19 +211,28 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       trackingConfig,
       activeMotion,
       activeStickers = [],
+      customProps = [],
+      selectedPropId = null,
+      customBgMedia = null,
       isRecording = false,
       blinkSlowMo = false,
       highlightedPartId,
       soloPartId = null,
       resetCameraTrigger,
       cleanMode = false,
+      obsOutMode = false,
       onFpsUpdate,
       onIdleActChange,
       onTelemetryUpdate,
       onWebcamError,
       onMicError,
       onHeadPat,
+      onBodyTease,
       onCheekReaction,
+      activeDialogue = null,
+      onSelectProp,
+      onUpdateProp,
+      onObsSyncState,
       onLandmarksChange,
       onMotionComplete,
     },
@@ -189,6 +246,21 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     const trackerRef = useRef<WebcamFaceTracker | null>(null);
     const audioRef = useRef<AudioLipSyncAnalyzer | null>(null);
     const stickerElsRef = useRef<Map<StageStickerId, HTMLDivElement>>(new Map());
+    const propElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+    const customPropsRef = useRef<CustomStageProp[]>(customProps);
+    customPropsRef.current = customProps;
+    const propDragRef = useRef<{
+      id: string;
+      startX: number;
+      startY: number;
+      origOffsetX: number;
+      origOffsetY: number;
+      pinTo: CustomStageProp['pinTo'];
+      facePx: number;
+      rotRad: number;
+    } | null>(null);
+    const lastFacePxRef = useRef(200);
+    const lastAnchorsRef = useRef<ReturnType<typeof computeAttachmentAnchors> | null>(null);
 
     const [webglError, setWebglError] = useState<string | null>(null);
     const [camera, setCamera] = useState<CameraTransform>({ panX: 0, panY: 0.01, zoom: 1.0 });
@@ -220,6 +292,10 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     trackingCfgRef.current = trackingConfig;
     const activeMotionRef = useRef(activeMotion);
     activeMotionRef.current = activeMotion;
+    const onCheekReactionRef = useRef(onCheekReaction);
+    onCheekReactionRef.current = onCheekReaction;
+    const cheekMoodFiredInGestureRef = useRef(false);
+    const bodyStickerCycleRef = useRef(0);
     const motionBounceFiredRef = useRef<number>(0);
     const isRecordingRef = useRef(isRecording);
     isRecordingRef.current = isRecording;
@@ -229,6 +305,24 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     highlightedPartRef.current = highlightedPartId;
     const soloPartRef = useRef(soloPartId);
     soloPartRef.current = soloPartId;
+    const activeStickersRef = useRef<StageStickerId[]>(activeStickers);
+    activeStickersRef.current = activeStickers;
+    const obsOutModeRef = useRef(obsOutMode);
+    obsOutModeRef.current = obsOutMode;
+    const obsChannelRef = useRef<BroadcastChannel | null>(null);
+    const obsLastPeerAtRef = useRef(0);
+    const onObsSyncStateRef = useRef(onObsSyncState);
+    onObsSyncStateRef.current = onObsSyncState;
+    const afkStateRef = useRef(createAfkSleepState(performance.now() * 0.001));
+    const camParallaxRef = useRef({ panX: 0, panY: 0, zoomMul: 1 });
+    const roomDriveRef = useRef({
+      yawNorm: 0,
+      pitchNorm: 0,
+      posX: 0,
+      posY: 0,
+      posZ: 0,
+      audioEnergy: 0,
+    });
 
     const solverRef = useRef(createPhysicsSolver());
     const softRigRef = useRef<SoftPartsRigState>(
@@ -289,7 +383,8 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             canvas,
             modelRef.current,
             cameraRef.current,
-            settingsRef.current.background
+            settingsRef.current.background,
+            studioAudioEngine.getRecordableAudioStream()
           );
           recorderRef.current = rec;
           return rec.getInfo();
@@ -389,11 +484,11 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       };
     }, []);
 
-    // Webcam tracker lifecycle
+    // Webcam tracker lifecycle (supports multi-camera switching & skipped in OBS Pop-Out mirror mode)
     useEffect(() => {
       let cancelled = false;
       const startWebcam = async () => {
-        if (settings.trackingMode !== 'webcam') {
+        if (obsOutMode || settings.trackingMode !== 'webcam') {
           trackerRef.current?.stop();
           onWebcamError?.(null);
           return;
@@ -403,7 +498,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         try {
           onWebcamError?.(null);
           if (!trackerRef.current) trackerRef.current = new WebcamFaceTracker();
-          await trackerRef.current.start(videoEl);
+          await trackerRef.current.start(videoEl, trackingConfig.videoDeviceId);
           if (cancelled) {
             trackerRef.current.stop();
           }
@@ -417,13 +512,13 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       return () => {
         cancelled = true;
       };
-    }, [settings.trackingMode, onWebcamError]);
+    }, [obsOutMode, settings.trackingMode, trackingConfig.videoDeviceId, onWebcamError]);
 
-    // Independent live microphone lip-sync lifecycle (works in ANY tracking mode!)
+    // Independent live microphone lip-sync lifecycle (works in ANY tracking mode, supports device picker!)
     useEffect(() => {
       let cancelled = false;
       const syncMic = async () => {
-        if (!trackingConfig.audioLipSync) {
+        if (obsOutMode || !trackingConfig.audioLipSync) {
           audioRef.current?.stop();
           onMicError?.(null);
           return;
@@ -431,7 +526,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         try {
           onMicError?.(null);
           if (!audioRef.current) audioRef.current = new AudioLipSyncAnalyzer();
-          await audioRef.current.start();
+          await audioRef.current.start(trackingConfig.audioDeviceId);
           if (cancelled) audioRef.current.stop();
         } catch (err: any) {
           if (!cancelled) {
@@ -443,7 +538,66 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       return () => {
         cancelled = true;
       };
-    }, [trackingConfig.audioLipSync, onMicError]);
+    }, [obsOutMode, trackingConfig.audioLipSync, trackingConfig.audioDeviceId, onMicError]);
+
+    // BroadcastChannel zero-latency mirroring for Pop-Out OBS Studio Output Window
+    useEffect(() => {
+      if (typeof BroadcastChannel === 'undefined') return;
+      const ch = new BroadcastChannel(OBS_CHANNEL_NAME);
+      obsChannelRef.current = ch;
+
+      let helloTimer: number | null = null;
+      let lastSyncedMeta = '';
+
+      if (obsOutMode) {
+        const sendHello = () => {
+          try {
+            ch.postMessage({ type: 'obs-hello', at: Date.now() } satisfies ObsSyncMessage);
+          } catch {
+            // ignore
+          }
+        };
+        sendHello();
+        helloTimer = window.setInterval(sendHello, 2200);
+
+        ch.onmessage = (ev: MessageEvent<ObsSyncMessage>) => {
+          const msg = ev.data;
+          if (!msg || msg.type !== 'obs-frame') return;
+          externalMocapRef.current = {
+            frame: { timestamp: msg.at, source: 'custom', params: msg.params },
+            receivedAt: performance.now(),
+          };
+          cameraRef.current = msg.camera;
+          const metaKey = `${msg.modelId}|${msg.background}|${msg.lighting}|${msg.virtualRoom || ''}|${msg.roomLightBlend ?? ''}|${msg.showForegroundDesk ? 1 : 0}|${msg.bgBlur ?? 0}|${msg.stickers.join(',')}|${(msg.customProps || []).map((p) => `${p.id}:${p.visible}:${p.offsetX.toFixed(2)}:${p.offsetY.toFixed(2)}:${p.scale.toFixed(2)}:${p.rotationDeg}:${p.flipX}:${p.pinTo}`).join(';')}`;
+          if (metaKey !== lastSyncedMeta) {
+            lastSyncedMeta = metaKey;
+            onObsSyncStateRef.current?.({
+              modelId: msg.modelId,
+              background: msg.background,
+              lighting: msg.lighting,
+              virtualRoom: msg.virtualRoom,
+              roomLightBlend: msg.roomLightBlend,
+              showForegroundDesk: msg.showForegroundDesk,
+              bgBlur: msg.bgBlur,
+              stickers: msg.stickers,
+              customProps: msg.customProps,
+            });
+          }
+        };
+      } else {
+        ch.onmessage = (ev: MessageEvent<ObsSyncMessage>) => {
+          if (ev.data?.type === 'obs-hello') {
+            obsLastPeerAtRef.current = performance.now();
+          }
+        };
+      }
+
+      return () => {
+        if (helloTimer !== null) window.clearInterval(helloTimer);
+        ch.close();
+        obsChannelRef.current = null;
+      };
+    }, [obsOutMode]);
 
     useEffect(() => {
       return () => {
@@ -530,12 +684,44 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         }
 
         let webcamApplied = false;
-        if (s.trackingMode === 'webcam' && trackerRef.current?.isRunning()) {
+        let camTelemetry: TrackingTelemetry | null = null;
+        let camMouthSample: { mouthOpenY: number; mouthForm: number; mouthFunnel: number; mouthPucker: number } | null = null;
+        let targetParX = 0;
+        let targetParY = 0;
+        let targetParZoom = 1;
+
+        if (!obsOutModeRef.current && s.trackingMode === 'webcam' && trackerRef.current?.isRunning()) {
           const stepRes = trackerRef.current.step(trackingCfgRef.current);
+          camTelemetry = stepRes.telemetry;
           if (stepRes.params) {
             Object.assign(target, stepRes.params);
             webcamApplied = true;
+            camMouthSample = {
+              mouthOpenY: stepRes.params.mouthOpenY ?? 0,
+              mouthForm: stepRes.params.mouthForm ?? 0,
+              mouthFunnel: stepRes.params.mouthFunnel ?? 0,
+              mouthPucker: stepRes.params.mouthPucker ?? 0,
+            };
+            if (trackingCfgRef.current.positionParallax !== false) {
+              targetParX = (stepRes.telemetry.posX ?? 0) * 0.055;
+              targetParY = (stepRes.telemetry.posY ?? 0) * 0.036;
+              targetParZoom = 1 + (stepRes.telemetry.posZ ?? 0) * 0.14;
+            }
           }
+          // Smooth AFK Auto-Sleep when streamer steps away from webcam for >2.8s
+          const afkRes = stepAfkSleepState(
+            afkStateRef.current,
+            target,
+            stepRes.telemetry.faceDetected,
+            now * 0.001,
+            dt,
+            trackingCfgRef.current.autoAfkSleep !== false
+          );
+          camTelemetry = { ...camTelemetry, isAfk: afkRes.isAfk, afkWeight: afkRes.afkWeight };
+          if (afkRes.afkWeight > 0.05) {
+            webcamApplied = true;
+          }
+
           if (trackingCfgRef.current.privacyMode && privacyCanvasRef.current) {
             drawPrivacyPointCloud(
               privacyCanvasRef.current,
@@ -543,21 +729,53 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
               trackingCfgRef.current.mirror
             );
           }
-          if (onTelemetryUpdate && now - lastTelemetryAt > 120) {
-            lastTelemetryAt = now;
-            onTelemetryUpdate(stepRes.telemetry);
+        }
+
+        // Smooth 6DoF lean-in zoom & sway parallax camera offset
+        const parK = 1 - Math.exp(-6.5 * dt);
+        const cp = camParallaxRef.current;
+        cp.panX += (targetParX - cp.panX) * parK;
+        cp.panY += (targetParY - cp.panY) * parK;
+        cp.zoomMul += (targetParZoom - cp.zoomMul) * parK;
+
+        // Hybrid Webcam + 4 KB FFT 5-Vowel Microphone Lip-Sync Fusion
+        if (!obsOutModeRef.current && trackingCfgRef.current.audioLipSync && audioRef.current) {
+          const micLip = audioRef.current.getLipSyncFrame(dt);
+          const fused = fuseHybridLipSync(
+            camMouthSample,
+            micLip,
+            trackingCfgRef.current.hybridLipSync !== false
+          );
+          if (fused.mouthOpenY > 0.02 || camMouthSample) {
+            target.mouthOpenY = camMouthSample ? fused.mouthOpenY : Math.max(target.mouthOpenY, fused.mouthOpenY);
+            target.mouthForm = camMouthSample
+              ? fused.mouthForm
+              : Math.max(-1, Math.min(1, target.mouthForm + fused.mouthForm * 0.85));
+            target.mouthFunnel = camMouthSample ? fused.mouthFunnel : Math.max(target.mouthFunnel, fused.mouthFunnel);
+            target.mouthPucker = camMouthSample ? fused.mouthPucker : Math.max(target.mouthPucker, fused.mouthPucker);
+          }
+          if (camTelemetry) {
+            camTelemetry = { ...camTelemetry, activeVowel: fused.vowel, lipSyncSource: fused.source };
+          }
+        } else if (camTelemetry && camMouthSample) {
+          const camOnly = fuseHybridLipSync(camMouthSample, null, false);
+          camTelemetry = { ...camTelemetry, activeVowel: camOnly.vowel, lipSyncSource: 'camera' };
+        }
+
+        // Phase A1: Live TTS / Uploaded Voice Clip 5-Vowel FFT Lip-Sync!
+        if (!obsOutModeRef.current) {
+          const ttsLip = studioAudioEngine.getLiveVoiceLipSync(dt);
+          if (ttsLip && ttsLip.mouthOpenY > 0.015) {
+            target.mouthOpenY = Math.max(target.mouthOpenY, ttsLip.mouthOpenY);
+            target.mouthForm = Math.max(-1, Math.min(1, target.mouthForm * 0.4 + ttsLip.mouthForm * 0.88));
+            target.mouthFunnel = Math.max(target.mouthFunnel, ttsLip.mouthFunnel);
+            target.mouthPucker = Math.max(target.mouthPucker, ttsLip.mouthPucker);
           }
         }
 
-        // Live microphone 5-vowel FFT formant lip-sync (active in any mode!)
-        if (trackingCfgRef.current.audioLipSync && audioRef.current) {
-          const lip = audioRef.current.getLipSyncFrame(dt);
-          if (lip.mouthOpenY > 0.02) {
-            target.mouthOpenY = Math.max(target.mouthOpenY, lip.mouthOpenY);
-            target.mouthForm = Math.max(-1, Math.min(1, target.mouthForm + lip.mouthForm * 0.85));
-            target.mouthFunnel = Math.max(target.mouthFunnel, lip.mouthFunnel);
-            target.mouthPucker = Math.max(target.mouthPucker, lip.mouthPucker);
-          }
+        if (camTelemetry && onTelemetryUpdate && now - lastTelemetryAt > 120) {
+          lastTelemetryAt = now;
+          onTelemetryUpdate(camTelemetry);
         }
 
         const isDraggingLook = dragStateRef.current.mode === 'look';
@@ -632,9 +850,11 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             setActiveCheekMood(react.activeMood);
             if (react.activeMood === 'puffed') {
               flashAutoSticker('anger', 2300);
+              studioAudioEngine.playSfx('puffed');
             }
             if (react.activeMood !== 'none') {
-              onCheekReaction?.(react.activeMood);
+              cheekMoodFiredInGestureRef.current = true;
+              onCheekReactionRef.current?.(react.activeMood);
             }
           }
         }
@@ -788,33 +1008,88 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         stepPhysicsSolver(solverRef.current, sp, dt, s.physicsEnabled);
         stepSoftPartsRig(softRigRef.current, sp, dt, s.physicsEnabled ? sp.physicsStrength : 0);
 
+        const effectiveCamera: CameraTransform = {
+          panX: cameraRef.current.panX + cp.panX,
+          panY: cameraRef.current.panY + cp.panY,
+          zoom: Math.max(0.45, Math.min(3.0, cameraRef.current.zoom * cp.zoomMul)),
+        };
+
+        // Feed real-time 6DoF head parallax + voice/BGM energy to the 3D Virtual Streaming Room
+        roomDriveRef.current.yawNorm = sp.angleX / 30;
+        roomDriveRef.current.pitchNorm = sp.angleY / 30;
+        roomDriveRef.current.posX = cp.panX / 0.055;
+        roomDriveRef.current.posY = cp.panY / 0.036;
+        roomDriveRef.current.posZ = (cp.zoomMul - 1) / 0.14;
+        roomDriveRef.current.audioEnergy = Math.max(
+          sp.mouthOpenY,
+          studioAudioEngine.getBgmEnergy() * 0.72
+        );
+
+        // Compute 2D x 3D Ambient & Directional Silhouette Rim Light Harmonization
+        const blendAmt = s.roomLightBlend ?? 0.72;
+        const activeEnvLight: RoomEnvironmentLight | null =
+          blendAmt <= 0.01 || s.background === 'chroma' || s.background === 'grid'
+            ? null
+            : s.background === 'room3d'
+            ? scaleRoomEnvironmentLight(getVirtualRoomPreset(s.virtualRoom).envLight, blendAmt)
+            : s.background === 'scene'
+            ? scaleRoomEnvironmentLight(SANCTUARY_ENV_LIGHT, blendAmt)
+            : null;
+
         if (renderer.isAllLoaded(activePartsRef.current)) {
           renderer.render(
             modelRef.current,
             activePartsRef.current,
             sp,
             solverRef.current.state,
-            cameraRef.current,
+            effectiveCamera,
             {
               showMesh: s.showMesh,
               highlightedPartId: recorderRef.current ? null : highlightedPartRef.current,
               soloPartId: recorderRef.current ? null : soloPartRef.current,
               animePassesEnabled: s.animePassesEnabled,
               softRig: softRigRef.current,
+              envLight: activeEnvLight,
             }
           );
         }
 
-        // 60 FPS GPU-composited anchor projection for active stage stickers & twitching props (zero React re-renders!)
-        if (stickerElsRef.current.size > 0) {
+        // Publish live 60 FPS mirror frame if a Pop-Out OBS Output Window is open
+        if (!obsOutModeRef.current && obsChannelRef.current && now - obsLastPeerAtRef.current < 6500) {
+          try {
+            obsChannelRef.current.postMessage({
+              type: 'obs-frame',
+              at: now,
+              modelId: modelRef.current.id,
+              params: sp,
+              camera: effectiveCamera,
+              background: s.background,
+              lighting: s.lighting ?? 'atelier',
+              virtualRoom: s.virtualRoom,
+              roomLightBlend: s.roomLightBlend,
+              showForegroundDesk: s.showForegroundDesk,
+              bgBlur: s.bgBlur,
+              stickers: activeStickersRef.current,
+              customProps: customPropsRef.current,
+            } satisfies ObsSyncMessage);
+          } catch {
+            // ignore
+          }
+        }
+
+        // 60 FPS GPU-composited anchor projection for active stage stickers & custom pinned props (zero React re-renders!)
+        if (stickerElsRef.current.size > 0 || propElsRef.current.size > 0) {
           const rect = container.getBoundingClientRect();
           const curModel = modelRef.current;
-          const curCam = cameraRef.current;
+          const curCam = effectiveCamera;
           const anchors = computeAttachmentAnchors(curModel, sp, solverRef.current.state);
+          lastAnchorsRef.current = anchors;
           const mw = curModel.width || 864;
           const mh = curModel.height || 1152;
           const fitScale = Math.min(rect.width / mw, rect.height / mh) * 0.92 * curCam.zoom;
           const earDeg = (softRigRef.current.primaryEarAngleRad * 180) / Math.PI;
+          const refFacePx = Math.max(24, anchors.eyes.scale * mw * fitScale);
+          lastFacePxRef.current = refFacePx;
 
           stickerElsRef.current.forEach((el, stickerId) => {
             const meta = STICKER_META_BY_ID[stickerId];
@@ -849,6 +1124,45 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
               if (earR) earR.style.transform = `rotate(${(earDeg * 1.35).toFixed(2)}deg)`;
             }
           });
+
+          // Project user-pinned & built-in draggable streamer props
+          for (const prop of customPropsRef.current) {
+            if (!prop.visible) continue;
+            const el = propElsRef.current.get(prop.id);
+            if (!el) continue;
+            const extraRot = (prop.rotationDeg * Math.PI) / 180;
+            if (prop.pinTo === 'stage') {
+              const px = prop.offsetX * rect.width;
+              const py = prop.offsetY * rect.height;
+              const widthPx = Math.max(28, prop.scale * Math.min(rect.width, rect.height));
+              el.style.width = `${widthPx.toFixed(1)}px`;
+              el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${extraRot.toFixed(4)}rad)`;
+            } else {
+              const anchor = anchors[prop.pinTo];
+              if (!anchor) continue;
+              const facePx = Math.max(24, anchor.scale * mw * fitScale);
+              const c = Math.cos(anchor.rotationRad);
+              const sRot = Math.sin(anchor.rotationRad);
+              const ox = prop.offsetX * facePx;
+              const oy = prop.offsetY * facePx;
+              const px =
+                (anchor.x - 0.5) * mw * fitScale +
+                rect.width * 0.5 +
+                curCam.panX * rect.width +
+                ox * c -
+                oy * sRot;
+              const py =
+                (anchor.y - 0.5) * mh * fitScale +
+                rect.height * 0.5 +
+                curCam.panY * rect.height +
+                ox * sRot +
+                oy * c;
+              const widthPx = Math.max(22, prop.scale * facePx);
+              const totalRot = anchor.rotationRad + extraRot;
+              el.style.width = `${widthPx.toFixed(1)}px`;
+              el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${totalRot.toFixed(4)}rad)`;
+            }
+          }
         }
 
         if (recorderRef.current) {
@@ -898,7 +1212,7 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       };
     };
 
-    const clientToNorm = (clientX: number, clientY: number): { x: number; y: number } => {
+    const clientToRawNorm = (clientX: number, clientY: number): { x: number; y: number } => {
       const el = containerRef.current;
       if (!el) return { x: 0.5, y: 0.5 };
       const rect = el.getBoundingClientRect();
@@ -909,7 +1223,12 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       const scale = Math.min(rect.width / mw, rect.height / mh) * 0.92 * camera.zoom;
       const nx = (px - rect.width * 0.5 - camera.panX * rect.width) / (mw * scale) + 0.5;
       const ny = (py - rect.height * 0.5 - camera.panY * rect.height) / (mh * scale) + 0.5;
-      return { x: Math.max(0.03, Math.min(0.97, nx)), y: Math.max(0.03, Math.min(0.97, ny)) };
+      return { x: nx, y: ny };
+    };
+
+    const clientToNorm = (clientX: number, clientY: number): { x: number; y: number } => {
+      const raw = clientToRawNorm(clientX, clientY);
+      return { x: Math.max(0.03, Math.min(0.97, raw.x)), y: Math.max(0.03, Math.min(0.97, raw.y)) };
     };
 
     const updatePointerLook = (clientX: number, clientY: number, forceActivate = false) => {
@@ -943,8 +1262,27 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       };
     };
 
+    const handleStartDragProp = (propId: string, e: React.PointerEvent) => {
+      const prop = customPropsRef.current.find((p) => p.id === propId);
+      if (!prop) return;
+      const anchorRot =
+        prop.pinTo === 'stage' ? 0 : lastAnchorsRef.current?.[prop.pinTo]?.rotationRad ?? 0;
+      propDragRef.current = {
+        id: prop.id,
+        startX: e.clientX,
+        startY: e.clientY,
+        origOffsetX: prop.offsetX,
+        origOffsetY: prop.offsetY,
+        pinTo: prop.pinTo,
+        facePx: lastFacePxRef.current || 180,
+        rotRad: anchorRot,
+      };
+      containerRef.current?.setPointerCapture?.(e.pointerId);
+    };
+
     const handlePointerDown = (e: React.PointerEvent) => {
       if (draggingPin) return;
+      onSelectProp?.(null);
       if (e.pointerType === 'touch') {
         touchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (touchPointersRef.current.size === 2) {
@@ -982,6 +1320,8 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
               origPanY: camera.panY,
             };
             setIsPinchingCheek(true);
+            cheekMoodFiredInGestureRef.current = false;
+            studioAudioEngine.playSfx('pinch');
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             const el = containerRef.current;
             if (el) {
@@ -1020,6 +1360,32 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           }));
           return;
         }
+      }
+
+      if (propDragRef.current) {
+        const pd = propDragRef.current;
+        const dxPx = e.clientX - pd.startX;
+        const dyPx = e.clientY - pd.startY;
+        if (pd.pinTo === 'stage') {
+          const rect = containerRef.current?.getBoundingClientRect();
+          if (rect && rect.width > 0 && rect.height > 0) {
+            onUpdateProp?.(pd.id, {
+              offsetX: Math.max(0.02, Math.min(0.98, pd.origOffsetX + dxPx / rect.width)),
+              offsetY: Math.max(0.02, Math.min(0.98, pd.origOffsetY + dyPx / rect.height)),
+            });
+          }
+        } else {
+          // Rotate screen drag vector into the anchor's local coordinate frame
+          const c = Math.cos(-pd.rotRad);
+          const s = Math.sin(-pd.rotRad);
+          const localDx = (dxPx * c - dyPx * s) / Math.max(24, pd.facePx);
+          const localDy = (dxPx * s + dyPx * c) / Math.max(24, pd.facePx);
+          onUpdateProp?.(pd.id, {
+            offsetX: Math.max(-2.5, Math.min(2.5, Number((pd.origOffsetX + localDx).toFixed(3)))),
+            offsetY: Math.max(-2.5, Math.min(2.5, Number((pd.origOffsetY + localDy).toFixed(3)))),
+          });
+        }
+        return;
       }
 
       if (draggingPin && settings.editLandmarks) {
@@ -1078,6 +1444,13 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         touchPointersRef.current.delete(e.pointerId);
         if (touchPointersRef.current.size < 2) pinchStartRef.current = null;
       }
+      if (propDragRef.current) {
+        propDragRef.current = null;
+        if ((e.currentTarget as HTMLElement).hasPointerCapture?.(e.pointerId)) {
+          (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+        }
+        return;
+      }
       if (draggingPin) {
         setDraggingPin(null);
         return;
@@ -1087,27 +1460,26 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         touchSoftCheekUp(softRigRef.current);
         setIsPinchingCheek(false);
         dragStateRef.current.mode = 'none';
+        if (!cheekMoodFiredInGestureRef.current) {
+          onCheekReactionRef.current?.('shy');
+        }
+        cheekMoodFiredInGestureRef.current = false;
         if ((e.currentTarget as HTMLElement).hasPointerCapture?.(e.pointerId)) {
           (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
         }
         return;
       }
       if (ds.mode === 'look' && !ds.moved && !settings.editLandmarks) {
-        const normPt = clientToNorm(e.clientX, e.clientY);
-        const hc = model.landmarks.headCenter;
-        const fr = model.landmarks.faceRadius;
-        const inHeadZone =
-          Math.abs(normPt.x - hc.x) < fr.rx * 1.45 &&
-          normPt.y < hc.y + fr.ry * 0.65 &&
-          normPt.y > hc.y - fr.ry * 1.6;
-        if (inHeadZone) {
-          triggerHeadPatImpulse(solverRef.current.state, 0.85);
-          headPatUntilRef.current = {
-            startedAt: performance.now(),
-            durationMs: 1350,
-            dir: normPt.x >= hc.x ? 1 : -1,
-          };
-          flashAutoSticker('hearts', 1550);
+        const rawPt = clientToRawNorm(e.clientX, e.clientY);
+        const onCharacter = rawPt.x >= 0.14 && rawPt.x <= 0.86 && rawPt.y >= 0.06 && rawPt.y <= 0.99;
+        if (onCharacter) {
+          const normPt = clientToNorm(e.clientX, e.clientY);
+          const hc = model.landmarks.headCenter;
+          const fr = model.landmarks.faceRadius;
+          const inHeadZone =
+            Math.abs(normPt.x - hc.x) < fr.rx * 1.45 &&
+            normPt.y < hc.y + fr.ry * 0.65 &&
+            normPt.y > hc.y - fr.ry * 1.6;
           const el = containerRef.current;
           if (el) {
             const rect = el.getBoundingClientRect();
@@ -1115,9 +1487,25 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             setPatRipple({ x: e.clientX - rect.left, y: e.clientY - rect.top, key });
             setTimeout(() => setPatRipple((curr) => (curr?.key === key ? null : curr)), 720);
           }
-          onHeadPat?.();
-        } else {
-          triggerBounceImpulse(solverRef.current.state, 1.0);
+          if (inHeadZone) {
+            triggerHeadPatImpulse(solverRef.current.state, 0.85);
+            headPatUntilRef.current = {
+              startedAt: performance.now(),
+              durationMs: 1350,
+              dir: normPt.x >= hc.x ? 1 : -1,
+            };
+            flashAutoSticker('hearts', 1550);
+            studioAudioEngine.playSfx('pat');
+            onHeadPat?.();
+          } else {
+            triggerBounceImpulse(solverRef.current.state, 1.0);
+            const stickers: StageStickerId[] = ['blush_lines', 'question', 'hearts', 'sparkle', 'sweat'];
+            const nextSticker = stickers[bodyStickerCycleRef.current % stickers.length];
+            bodyStickerCycleRef.current++;
+            flashAutoSticker(nextSticker, 1350);
+            studioAudioEngine.playSfx('pinch');
+            onBodyTease?.();
+          }
         }
       }
       dragStateRef.current.mode = 'none';
@@ -1147,7 +1535,10 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         ? 'bg-stage-chroma'
         : settings.background === 'grid'
         ? 'bg-stage-grid'
-        : settings.background === 'ink' || settings.background === 'scene'
+        : settings.background === 'ink' ||
+          settings.background === 'scene' ||
+          settings.background === 'room3d' ||
+          settings.background === 'custom'
         ? 'bg-stage-ink'
         : 'bg-stage-paper';
 
@@ -1155,7 +1546,8 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
     const showLighting =
       lighting !== 'flat' &&
       settings.background !== 'chroma' &&
-      settings.background !== 'grid';
+      settings.background !== 'grid' &&
+      settings.background !== 'room3d';
 
     const lightingClass =
       lighting === 'prism'
@@ -1175,7 +1567,11 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
       return lm[key];
     };
 
-    const showPseudo3D = settings.background === 'scene' && Boolean(model.pseudo3DBackdrop?.length);
+    const sanctuaryLayers = model.pseudo3DBackdrop?.length ? model.pseudo3DBackdrop : DEFAULT_SANCTUARY_LAYERS;
+    const showPseudo3D = settings.background === 'scene';
+    const showVirtualRoom = settings.background === 'room3d';
+    const showCustomMedia = settings.background === 'custom' && Boolean(customBgMedia?.url);
+    const bgBlurPx = Math.max(0, Math.min(24, settings.bgBlur ?? 0));
 
     return (
       <div
@@ -1200,15 +1596,54 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
         }}
         onContextMenu={(e) => e.preventDefault()}
       >
+        {/* V3 Real-Time 3D Perspective Virtual Streaming Room Backdrop */}
+        {showVirtualRoom && (
+          <Virtual3DRoomCanvas
+            roomId={settings.virtualRoom || 'cyber_desk'}
+            liveDriveRef={roomDriveRef}
+            blurPx={bgBlurPx}
+          />
+        )}
+
+        {/* V3 Custom Uploaded Image / Looping MP4·WebM Video Backdrop */}
+        {showCustomMedia && customBgMedia && (
+          customBgMedia.kind === 'video' ? (
+            <video
+              src={customBgMedia.url}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="pointer-events-none absolute inset-0 z-[1] w-full h-full object-cover"
+              style={{
+                filter: bgBlurPx > 0 ? `blur(${bgBlurPx}px)` : undefined,
+                transform: `scale(${bgBlurPx > 0 ? 1.08 : 1.04}) translate(${-parallax.x * 16}px, ${parallax.y * 10}px)`,
+              }}
+            />
+          ) : (
+            <img
+              src={customBgMedia.url}
+              alt=""
+              draggable={false}
+              className="pointer-events-none absolute inset-0 z-[1] w-full h-full object-cover transition-transform duration-300 ease-out"
+              style={{
+                filter: bgBlurPx > 0 ? `blur(${bgBlurPx}px)` : undefined,
+                transform: `scale(${bgBlurPx > 0 ? 1.08 : 1.04}) translate(${-parallax.x * 18}px, ${parallax.y * 12}px)`,
+              }}
+            />
+          )
+        )}
+
         {showPseudo3D &&
-          model.pseudo3DBackdrop!.map((layer) => (
+          sanctuaryLayers.map((layer) => (
             <img
               key={layer.id}
               src={layer.imageUrl}
               alt=""
               draggable={false}
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 transition-transform duration-300 ease-out"
+              className="pointer-events-none absolute inset-0 z-[1] w-full h-full object-cover scale-105 transition-transform duration-300 ease-out"
               style={{
+                filter: bgBlurPx > 0 ? `blur(${bgBlurPx}px)` : undefined,
                 transform: `scale(1.08) translate(${-parallax.x * layer.parallaxX * 420}px, ${parallax.y * layer.parallaxY * 260}px)`,
                 opacity: layer.opacity ?? 0.92,
               }}
@@ -1237,6 +1672,19 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
             <div className="absolute top-10 left-2 text-[9px] font-mono-num tracking-widest uppercase text-[var(--mx-text-faint)]">
               ZOOM {Math.round(camera.zoom * 100)}%
             </div>
+            {settings.aspectGuide && settings.aspectGuide !== 'free' && (
+              <div
+                className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border border-dashed border-[var(--mx-cyan)]/55 rounded-lg ${
+                  settings.aspectGuide === '9:16'
+                    ? 'h-[86%] aspect-[9/16]'
+                    : 'w-[88%] max-h-[82%] aspect-[16/9]'
+                }`}
+              >
+                <span className="absolute top-1.5 right-2 text-[9px] font-mono-num font-semibold text-[var(--mx-cyan)] bg-black/50 px-1.5 py-0.5 rounded">
+                  {settings.aspectGuide} LIVE
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -1254,10 +1702,43 @@ export const StageViewport = forwardRef<StageViewportHandle, StageViewportProps>
           stickerElsRef={stickerElsRef}
         />
 
+        {/* V2 Custom Drag-to-Pin Streamer Props Overlay (60 FPS Head / Body / Stage tracking) */}
+        <CustomPropsOverlay
+          props={customProps}
+          selectedPropId={selectedPropId}
+          cleanMode={cleanMode}
+          propElsRef={propElsRef}
+          onSelectProp={(id) => onSelectProp?.(id)}
+          onStartDragProp={handleStartDragProp}
+        />
+
+        {/* V3 Foreground VTuber Streaming Desk Overlay (in front of character waist!) */}
+        <ForegroundDeskOverlay
+          visible={Boolean(settings.showForegroundDesk) && settings.background !== 'chroma'}
+          roomId={settings.virtualRoom || 'cyber_desk'}
+        />
+
         {/* Live tactile cheek reaction indicator pill */}
         {!cleanMode && activeCheekMood !== 'none' && (
           <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 rounded-full border border-[var(--mx-champagne)]/45 bg-[var(--mx-glass-dense)] px-3 py-1 text-[11px] font-semibold text-[var(--mx-champagne)] backdrop-blur-md shadow-lg">
             {t.cheekReactionLabels[activeCheekMood]}
+          </div>
+        )}
+
+        {/* Phase A2: Floating Anime Teasing Speech Bubble (Japanese + Localized Subtitle) */}
+        {!cleanMode && activeDialogue && (
+          <div
+            data-dialogue-bubble="1"
+            className="pointer-events-none absolute bottom-[126px] left-1/2 -translate-x-1/2 z-20 w-[min(92%,520px)] rounded-2xl border border-[rgba(230,203,153,0.42)] bg-[var(--mx-glass-dense)] px-4 py-2.5 text-center shadow-2xl backdrop-blur-xl"
+          >
+            <div className="text-[13px] font-semibold leading-snug text-[var(--mx-text)]">
+              「{activeDialogue.jaText}」
+            </div>
+            {activeDialogue.subtitle && activeDialogue.subtitle !== activeDialogue.jaText && (
+              <div className="mt-1 text-[11px] leading-snug text-[var(--mx-champagne)]">
+                {activeDialogue.subtitle}
+              </div>
+            )}
           </div>
         )}
 

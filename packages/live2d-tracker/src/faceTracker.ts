@@ -17,12 +17,54 @@ import {
   type TrackingTelemetry,
 } from '@mixel/live2d-engine';
 import { VowelFormantAnalyzer, type LipSyncVowelFrame } from './vowelFormant';
+import {
+  applyAutoEmotionBoost,
+  applySmoothDeadzone,
+  extractHead6DoF,
+} from './vtuberFusion';
 
 interface CalibrationOffsets {
   yaw: number;
   pitch: number;
   roll: number;
+  tx: number;
+  ty: number;
+  tz: number;
   mouthOpen: number;
+  initialized: boolean;
+}
+
+export interface TrackingDeviceOption {
+  deviceId: string;
+  label: string;
+}
+
+/** Enumerate available webcams and microphones safely (works before or after permission grant). */
+export async function listTrackingDevices(): Promise<{
+  cameras: TrackingDeviceOption[];
+  microphones: TrackingDeviceOption[];
+}> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) {
+    return { cameras: [], microphones: [] };
+  }
+  try {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    const cameras: TrackingDeviceOption[] = [];
+    const microphones: TrackingDeviceOption[] = [];
+    let camIdx = 1;
+    let micIdx = 1;
+    for (const d of all) {
+      if (!d.deviceId) continue;
+      if (d.kind === 'videoinput') {
+        cameras.push({ deviceId: d.deviceId, label: d.label || `Camera ${camIdx++}` });
+      } else if (d.kind === 'audioinput') {
+        microphones.push({ deviceId: d.deviceId, label: d.label || `Microphone ${micIdx++}` });
+      }
+    }
+    return { cameras, microphones };
+  } catch {
+    return { cameras: [], microphones: [] };
+  }
 }
 
 const WASM_LOCAL = './mediapipe/wasm';
@@ -30,25 +72,6 @@ const MODEL_LOCAL = './mediapipe/face_landmarker.task';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
-}
-
-function matrixToEulerDeg(m: Float32Array | number[]): { yaw: number; pitch: number; roll: number } {
-  const r00 = m[0];
-  const r10 = m[4];
-  const r11 = m[5];
-  const r12 = m[6];
-  const r20 = m[8];
-  const r21 = m[9];
-  const r22 = m[10];
-
-  const sy = Math.sqrt(r00 * r00 + r10 * r10);
-  const singular = sy < 1e-6;
-  const pitch = !singular ? Math.atan2(r21, r22) : Math.atan2(-r12, r11);
-  const yaw = Math.atan2(-r20, sy);
-  const roll = !singular ? Math.atan2(r10, r00) : 0;
-
-  const rad2deg = 180 / Math.PI;
-  return { yaw: yaw * rad2deg, pitch: pitch * rad2deg, roll: roll * rad2deg };
 }
 
 export class WebcamFaceTracker {
@@ -62,27 +85,39 @@ export class WebcamFaceTracker {
   private fpsTimestamp = performance.now();
   private currentFps = 0;
 
-  private calibration: CalibrationOffsets = { yaw: 0, pitch: 0, roll: 0, mouthOpen: 0 };
-  private lastRawPose = { yaw: 0, pitch: 0, roll: 0, mouthOpen: 0 };
+  private calibration: CalibrationOffsets = {
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    tx: 0,
+    ty: 0,
+    tz: -55,
+    mouthOpen: 0,
+    initialized: false,
+  };
+  private lastRawPose = { yaw: 0, pitch: 0, roll: 0, tx: 0, ty: 0, tz: -55, mouthOpen: 0 };
+  private smoothPos = { x: 0, y: 0, z: 0 };
   private filters = new Map<CubismParamId, OneEuroFilter>();
   private smoothedCubism: Partial<Record<CubismParamId, number>> = {};
   private latestLandmarks: Array<{ x: number; y: number; z: number }> = [];
 
-  public async start(videoEl: HTMLVideoElement): Promise<void> {
+  public async start(videoEl: HTMLVideoElement, videoDeviceId?: string): Promise<void> {
     this.stop();
     this.video = videoEl;
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('当前浏览器环境不支持摄像头访问（需要 HTTPS 或 localhost）');
+      throw new Error('Webcam access is unavailable in this browser context (HTTPS or localhost required).');
     }
 
+    const videoConstraints: MediaTrackConstraints = {
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+      frameRate: { ideal: 30 },
+      ...(videoDeviceId ? { deviceId: { exact: videoDeviceId } } : { facingMode: 'user' }),
+    };
+
     this.stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        width: { ideal: 640 },
-        height: { ideal: 480 },
-        facingMode: 'user',
-        frameRate: { ideal: 30 },
-      },
+      video: videoConstraints,
       audio: false,
     });
 
@@ -134,7 +169,7 @@ export class WebcamFaceTracker {
   }
 
   public calibrateNeutral(): void {
-    this.calibration = { ...this.lastRawPose };
+    this.calibration = { ...this.lastRawPose, initialized: true };
   }
 
   public getLandmarks(): Array<{ x: number; y: number; z: number }> {
@@ -229,24 +264,65 @@ export class WebcamFaceTracker {
     let rawYaw = 0;
     let rawPitch = 0;
     let rawRoll = 0;
+    let rawTx = 0;
+    let rawTy = 0;
+    let rawTz = -55;
     if (result.facialTransformationMatrixes && result.facialTransformationMatrixes[0]) {
-      const euler = matrixToEulerDeg(result.facialTransformationMatrixes[0].data);
-      rawYaw = euler.yaw;
-      rawPitch = euler.pitch;
-      rawRoll = euler.roll;
+      const pose6 = extractHead6DoF(result.facialTransformationMatrixes[0].data);
+      rawYaw = pose6.yaw;
+      rawPitch = pose6.pitch;
+      rawRoll = pose6.roll;
+      rawTx = pose6.tx;
+      rawTy = pose6.ty;
+      rawTz = pose6.tz;
     }
 
     const rawJaw = bs.jawOpen ?? 0;
-    this.lastRawPose = { yaw: rawYaw, pitch: rawPitch, roll: rawRoll, mouthOpen: rawJaw };
+    this.lastRawPose = { yaw: rawYaw, pitch: rawPitch, roll: rawRoll, tx: rawTx, ty: rawTy, tz: rawTz, mouthOpen: rawJaw };
+
+    // Auto-anchor initial position depth on first face lock so 6DoF lean-in starts centered at 0
+    if (!this.calibration.initialized) {
+      this.calibration = {
+        ...this.calibration,
+        tx: rawTx,
+        ty: rawTy,
+        tz: rawTz,
+        initialized: true,
+      };
+    }
 
     const mirrorSign = config.mirror ? -1 : 1;
+    const yawInv = config.invertYaw ? -1 : 1;
+    const pitchInv = config.invertPitch ? -1 : 1;
     const headSens = config.headSensitivity;
     const eyeSens = config.eyeSensitivity;
     const mouthSens = config.mouthSensitivity;
+    const deadzone = config.deadzone ?? 0.03;
 
-    const yawDeg = clamp((rawYaw - this.calibration.yaw) * 1.18 * headSens * mirrorSign, -30, 30);
-    const pitchDeg = clamp(-(rawPitch - this.calibration.pitch) * 1.28 * headSens, -30, 30);
-    const rollDeg = clamp((rawRoll - this.calibration.roll) * 1.08 * headSens * mirrorSign, -30, 30);
+    const yawDeg = applySmoothDeadzone(
+      clamp((rawYaw - this.calibration.yaw) * 1.18 * headSens * mirrorSign * yawInv, -30, 30),
+      deadzone,
+      30
+    );
+    const pitchDeg = applySmoothDeadzone(
+      clamp(-(rawPitch - this.calibration.pitch) * 1.28 * headSens * pitchInv, -30, 30),
+      deadzone,
+      30
+    );
+    const rollDeg = applySmoothDeadzone(
+      clamp((rawRoll - this.calibration.roll) * 1.08 * headSens * mirrorSign, -30, 30),
+      deadzone,
+      30
+    );
+
+    // 6DoF normalized translation deltas (-1..1): leaning closer (tz less negative) yields positive posZ!
+    const rawPosX = clamp(((rawTx - this.calibration.tx) / 14) * mirrorSign, -1, 1);
+    const rawPosY = clamp(-((rawTy - this.calibration.ty) / 12), -1, 1);
+    const rawPosZ = clamp((rawTz - this.calibration.tz) / 18, -1, 1);
+    const posAlpha = 1 - Math.exp(-7.5 * dt);
+    this.smoothPos.x += (applySmoothDeadzone(rawPosX, deadzone * 1.2, 1) - this.smoothPos.x) * posAlpha;
+    this.smoothPos.y += (applySmoothDeadzone(rawPosY, deadzone * 1.2, 1) - this.smoothPos.y) * posAlpha;
+    this.smoothPos.z += (applySmoothDeadzone(rawPosZ, deadzone * 1.4, 1) - this.smoothPos.z) * posAlpha;
 
     const blinkL = bs.eyeBlinkLeft ?? 0;
     const blinkR = bs.eyeBlinkRight ?? 0;
@@ -337,8 +413,11 @@ export class WebcamFaceTracker {
       this.smoothedCubism[key] = f.filter(val, dt);
     }
 
+    const rigOut = mapCubismParamsToRig(this.smoothedCubism);
+    applyAutoEmotionBoost(rigOut, smileAvg, cheekPuff, config.autoEmotionBoost !== false);
+
     return {
-      params: mapCubismParamsToRig(this.smoothedCubism),
+      params: rigOut,
       telemetry: {
         active: true,
         fps: this.currentFps,
@@ -350,6 +429,9 @@ export class WebcamFaceTracker {
         jawOpen: mouthOpenY,
         eyeBlinkL: blinkL,
         eyeBlinkR: blinkR,
+        posX: this.smoothPos.x,
+        posY: this.smoothPos.y,
+        posZ: this.smoothPos.z,
       },
     };
   }
@@ -365,9 +447,12 @@ export class AudioLipSyncAnalyzer {
   private formant = new VowelFormantAnalyzer();
   private smoothVol = 0;
 
-  public async start(): Promise<void> {
+  public async start(audioDeviceId?: string): Promise<void> {
     this.stop();
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: audioDeviceId ? { deviceId: { exact: audioDeviceId } } : true,
+      video: false,
+    });
     this.ctx = new AudioContext();
     const src = this.ctx.createMediaStreamSource(this.stream);
     this.analyser = this.ctx.createAnalyser();

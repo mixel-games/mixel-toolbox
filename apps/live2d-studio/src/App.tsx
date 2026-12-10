@@ -11,6 +11,7 @@ import {
   Layers,
   Moon,
   MousePointer2,
+  Music,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
@@ -22,36 +23,50 @@ import {
   Sun,
   Timer,
   Video,
+  Volume2,
   Wand2,
   Wind,
   X,
 } from 'lucide-react';
 import {
+  appendGeneratedWardrobeItem,
   createInitialWardrobeState,
   DEFAULT_RIG_PARAMS,
   exportHistoryBackupZip,
   EXPRESSION_PRESETS,
   importRigFromFile,
+  parseVoiceScript,
   resolveExpressionOverrides,
+  resolveRoomAudioDefaults,
+  resolveVoiceProfileForModel,
   SHOWREEL_PRESETS,
   solveWardrobeParts,
+  TeaseDialoguePicker,
   VOWEL_PRESETS,
   type AvatarLandmarks,
   type AvatarModel,
   type CameraPresetId,
+  type CustomStageProp,
   type ExpressionId,
   type FaceTrackingConfig,
   type HistoryRecordMeta,
+  type HslTint,
   type MotionId,
+  type PartRole,
+  type RecolorChannelId,
+  type RecolorMap,
   type RigParams,
   type RigPart,
+  type SavedLook,
   type StageBackground,
   type StageLighting,
   type StageStickerId,
+  type TeaseZone,
   type TrackingMode,
   type TrackingTelemetry,
   type ViewerSettings,
   type VowelId,
+  type WardrobeSlotId,
   type WardrobeState,
 } from '@mixel/live2d-engine';
 import { postProcessExtractedPartInBrowser } from '@mixel/live2d-creator';
@@ -85,6 +100,8 @@ import {
 } from './services/historyStorage';
 import { triggerVideoDownload } from './utils/stageRecorder';
 import { exportCanvasPngSnapshot } from './utils/mixelExporter';
+import { openObsPopoutWindow } from './utils/obsBroadcast';
+import { loadStoredTtsSettings, studioAudioEngine } from './utils/studioAudioEngine';
 import { StageViewport, type StageViewportHandle } from './studio/StageViewport';
 import { DirectorDock } from './studio/DirectorDock';
 import { LeftLayerDock } from './studio/LeftLayerDock';
@@ -126,6 +143,7 @@ export function App() {
   const urlOpts = useMemo(() => {
     const sp = new URLSearchParams(window.location.search);
     const clean = sp.get('clean') === '1';
+    const obsOut = sp.get('obs_out') === '1';
     const showcase = sp.get('showcase') === '1';
     const openCreate = sp.get('create') === '1';
     const embedded = sp.get('embed') === '1' || getHostBridge()?.mode === 'embedded';
@@ -150,7 +168,7 @@ export function App() {
         ? rawMode
         : 'auto';
     const langParam = sp.get('lang');
-    return { clean, showcase, openCreate, embedded, modelParam, cam, stickers: rawStickers, bg, mode, langParam };
+    return { clean, obsOut, showcase, openCreate, embedded, modelParam, cam, stickers: rawStickers, bg, mode, langParam };
   }, []);
 
   const initialModel = useMemo(
@@ -214,6 +232,25 @@ export function App() {
   const [activeCameraPreset, setActiveCameraPreset] = useState<CameraPresetId>(urlOpts.cam);
   const [activeShowreelId, setActiveShowreelId] = useState<string | null>(null);
   const [activeStickers, setActiveStickers] = useState<StageStickerId[]>(urlOpts.stickers);
+  const [customProps, setCustomProps] = useState<CustomStageProp[]>([]);
+  const [selectedPropId, setSelectedPropId] = useState<string | null>(null);
+  const [customBgMedia, setCustomBgMedia] = useState<{ url: string; kind: 'image' | 'video' } | null>(null);
+  const [aiWardrobeBusy, setAiWardrobeBusy] = useState(false);
+  const [bgmPlaying, setBgmPlaying] = useState(() => studioAudioEngine.getState().bgmPlaying);
+
+  useEffect(() => {
+    return studioAudioEngine.subscribe(() => {
+      setBgmPlaying(studioAudioEngine.getState().bgmPlaying);
+    });
+  }, []);
+  const [savedLooksByModel, setSavedLooksByModel] = useState<Record<string, SavedLook[]>>(() => {
+    try {
+      const raw = localStorage.getItem('mixel_live2d_saved_looks_v2');
+      return raw ? (JSON.parse(raw) as Record<string, SavedLook[]>) : {};
+    } catch {
+      return {};
+    }
+  });
   const [sliderCooldownUntil, setSliderCooldownUntil] = useState(0);
   const [blinkSlowMo, setBlinkSlowMo] = useState(false);
 
@@ -232,18 +269,44 @@ export function App() {
     editLandmarks: false,
     background: urlOpts.bg,
     lighting: 'atelier',
+    virtualRoom: 'cyber_desk',
+    roomLightBlend: 0.72,
+    showForegroundDesk: false,
+    bgBlur: 0,
     showDirectorFrame: true,
     animePassesEnabled: true,
   });
 
+  // Phase A1: Auto-match BGM track & procedural room ambience when switching 3D rooms (respects muted-by-default!)
+  useEffect(() => {
+    if (urlOpts.obsOut) return;
+    const st = studioAudioEngine.getState();
+    if (!st.autoMatchRoom) return;
+    const defaults = resolveRoomAudioDefaults(settings.background, settings.virtualRoom);
+    if (st.bgmPlaying && st.bgmTrackId !== 'custom' && st.bgmTrackId !== defaults.trackId) {
+      void studioAudioEngine.playBgm(defaults.trackId);
+    }
+    if ((st.bgmPlaying || st.ambience !== 'none') && st.ambience !== defaults.ambience) {
+      studioAudioEngine.setAmbience(defaults.ambience);
+    }
+  }, [settings.background, settings.virtualRoom, urlOpts.obsOut]);
+
   const [trackingConfig, setTrackingConfig] = useState<FaceTrackingConfig>({
     mirror: true,
     privacyMode: true,
-    smoothing: 0.68,
+    smoothing: 0.66,
     headSensitivity: 1.0,
     eyeSensitivity: 1.0,
-    mouthSensitivity: 1.0,
+    mouthSensitivity: 1.05,
     audioLipSync: false,
+    preset: 'natural',
+    hybridLipSync: true,
+    positionParallax: true,
+    autoAfkSleep: true,
+    autoEmotionBoost: true,
+    deadzone: 0.03,
+    invertYaw: false,
+    invertPitch: false,
   });
 
   const [fps, setFps] = useState(60);
@@ -265,9 +328,13 @@ export function App() {
   const [vaultOpen, setVaultOpen] = useState(false);
   const [droppedImageUrl, setDroppedImageUrl] = useState<string | null>(null);
 
-  // Recording & Toast
+  // Recording, Toast & Phase A2 Interactive Japanese Teasing Dialogue
   const [isRecording, setIsRecording] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [activeDialogue, setActiveDialogue] = useState<{ jaText: string; subtitle?: string } | null>(null);
+  const teasePickerRef = useRef(new TeaseDialoguePicker());
+  const dialogueClearTimerRef = useRef<number | null>(null);
+  const teaseExprResetTimerRef = useRef<number | null>(null);
 
   // Provider Status & IndexedDB Vault
   const [providerTick, setProviderTick] = useState(0);
@@ -348,6 +415,9 @@ export function App() {
     setModel(next);
     setActiveModelId(next.id);
     setWardrobeState(createInitialWardrobeState(next.wardrobe));
+    studioAudioEngine.stopVoice();
+    teasePickerRef.current.reset();
+    setActiveDialogue(null);
     setSoloPartId(null);
     setActiveCameraPreset('full');
     setResetCameraTrigger((n) => n + 1);
@@ -503,6 +573,97 @@ export function App() {
     [handleSelectExpression, showToast, stopShowreel, t]
   );
 
+  const showDialogueTimed = useCallback((dialogue: { jaText: string; subtitle?: string } | null, maxMs = 6800) => {
+    if (dialogueClearTimerRef.current) {
+      window.clearTimeout(dialogueClearTimerRef.current);
+      dialogueClearTimerRef.current = null;
+    }
+    setActiveDialogue(dialogue);
+    if (dialogue && maxMs > 0) {
+      dialogueClearTimerRef.current = window.setTimeout(() => {
+        setActiveDialogue(null);
+        dialogueClearTimerRef.current = null;
+      }, maxMs);
+    }
+  }, []);
+
+  // Phase A2: Interactive Japanese Teasing Voice & Emotion Reactions when clicking/poking/patting the character
+  const triggerTeaseLine = useCallback(
+    async (zone: TeaseZone, forceSpeak = false) => {
+      if (urlOpts.obsOut) return;
+      const ttsCfg = loadStoredTtsSettings();
+      if (!forceSpeak && ttsCfg.teaseOnClick === false) {
+        if (zone === 'head_pat') showToast(t.patReactionToast);
+        return;
+      }
+
+      const line = teasePickerRef.current.pick(model.id, zone);
+      if (!line) return;
+
+      const profile = resolveVoiceProfileForModel(model.id);
+      const parsed = parseVoiceScript(line.jaScript);
+      const subtitle = line.subtitles[locale] || line.subtitles.en;
+
+      if (teaseExprResetTimerRef.current) {
+        window.clearTimeout(teaseExprResetTimerRef.current);
+        teaseExprResetTimerRef.current = null;
+      }
+
+      showDialogueTimed({ jaText: parsed.plainText, subtitle }, 7200);
+
+      let setExprByTease = false;
+      const scheduleRelax = (delayMs: number) => {
+        if (dialogueClearTimerRef.current) window.clearTimeout(dialogueClearTimerRef.current);
+        dialogueClearTimerRef.current = window.setTimeout(() => {
+          setActiveDialogue(null);
+          dialogueClearTimerRef.current = null;
+        }, delayMs);
+        if (setExprByTease) {
+          if (teaseExprResetTimerRef.current) window.clearTimeout(teaseExprResetTimerRef.current);
+          teaseExprResetTimerRef.current = window.setTimeout(() => {
+            handleSelectExpression('normal', 1.0);
+            teaseExprResetTimerRef.current = null;
+          }, delayMs + 250);
+        }
+      };
+
+      try {
+        await studioAudioEngine.speakScript(
+          line.jaScript,
+          ttsCfg,
+          locale,
+          {
+            onExpression: (id) => {
+              setExprByTease = true;
+              handleSelectExpression(id, 1.0);
+            },
+            onMotion: (id) => setActiveMotion({ id, startedAt: performance.now() }),
+            onEnd: () => scheduleRelax(1700),
+          },
+          {
+            fallbackToBrowserOnError: true,
+            overrideLang: 'ja-JP',
+            overrideHostedVoice: profile.hostedVoiceId,
+            overridePitch: profile.browserPitch,
+            overrideRate: profile.browserRate,
+          }
+        );
+      } catch {
+        // Silent environments (e.g. headless browsers) still show the interactive bubble & expression!
+        parsed.cues.forEach((cue) => {
+          if (cue.kind === 'expression') {
+            setExprByTease = true;
+            handleSelectExpression(cue.id as ExpressionId, 1.0);
+          } else {
+            setActiveMotion({ id: cue.id as MotionId, startedAt: performance.now() });
+          }
+        });
+        scheduleRelax(3200);
+      }
+    },
+    [handleSelectExpression, locale, model.id, showDialogueTimed, showToast, t.patReactionToast, urlOpts.obsOut]
+  );
+
   const handleToggleMicLipSync = useCallback(() => {
     setTrackingConfig((curr) => {
       const next = !curr.audioLipSync;
@@ -565,6 +726,141 @@ export function App() {
       showToast(err?.message || t.toastRegenFailed);
     }
   };
+
+  // V2 Lookbook, Saved Looks, Custom Props & AI 1-Click Outfit Swap handlers
+  const persistSavedLooks = useCallback((nextMap: Record<string, SavedLook[]>) => {
+    setSavedLooksByModel(nextMap);
+    try {
+      localStorage.setItem('mixel_live2d_saved_looks_v2', JSON.stringify(nextMap));
+    } catch {
+      // ignore quota errors
+    }
+  }, []);
+
+  const currentModelLooks = savedLooksByModel[model.id] || [];
+
+  const handleChangeRecolorChannel = useCallback((channel: RecolorChannelId, tint: HslTint) => {
+    setWardrobeState((prev) => ({
+      ...prev,
+      recolor: { ...(prev.recolor || {}), [channel]: tint },
+    }));
+  }, []);
+
+  const handleApplyRecolorMap = useCallback((recolor: RecolorMap) => {
+    setWardrobeState((prev) => ({ ...prev, recolor: { ...recolor } }));
+  }, []);
+
+  const handleSaveCurrentLook = useCallback(
+    (name: string) => {
+      const look: SavedLook = {
+        id: `look_${Date.now().toString(36)}`,
+        name,
+        recolor: { ...(wardrobeState.recolor || {}) },
+        equipped: { ...wardrobeState.equipped },
+        armPose: wardrobeState.armPose,
+        stickers: [...activeStickers],
+      };
+      const existing = savedLooksByModel[model.id] || [];
+      persistSavedLooks({
+        ...savedLooksByModel,
+        [model.id]: [look, ...existing].slice(0, 12),
+      });
+      showToast(`Saved ${name}`);
+    },
+    [activeStickers, model.id, persistSavedLooks, savedLooksByModel, showToast, wardrobeState]
+  );
+
+  const handleApplySavedLook = useCallback(
+    (look: SavedLook) => {
+      setWardrobeState((prev) => ({
+        ...prev,
+        recolor: { ...(look.recolor || {}) },
+        equipped: look.equipped ? { ...prev.equipped, ...look.equipped } : prev.equipped,
+        armPose: look.armPose || prev.armPose,
+      }));
+      if (look.stickers) setActiveStickers([...look.stickers]);
+      showToast(`Equipped ${look.name}`);
+    },
+    [showToast]
+  );
+
+  const handleDeleteSavedLook = useCallback(
+    (lookId: string) => {
+      const existing = savedLooksByModel[model.id] || [];
+      persistSavedLooks({
+        ...savedLooksByModel,
+        [model.id]: existing.filter((l) => l.id !== lookId),
+      });
+    },
+    [model.id, persistSavedLooks, savedLooksByModel]
+  );
+
+  const handleAddCustomProp = useCallback((prop: CustomStageProp) => {
+    setCustomProps((prev) => [...prev, prop]);
+    setSelectedPropId(prop.id);
+  }, []);
+
+  const handleUpdateProp = useCallback((id: string, patch: Partial<CustomStageProp>) => {
+    setCustomProps((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  }, []);
+
+  const handleRemoveProp = useCallback((id: string) => {
+    setCustomProps((prev) => prev.filter((p) => p.id !== id));
+    setSelectedPropId((curr) => (curr === id ? null : curr));
+  }, []);
+
+  const handleGenerateAiWardrobe = useCallback(
+    async (
+      slot: Extract<WardrobeSlotId, 'dress' | 'coat' | 'headwear' | 'hair'>,
+      prompt: string,
+      label: string
+    ) => {
+      setAiWardrobeBusy(true);
+      try {
+        const roleMap: Record<typeof slot, PartRole> = {
+          dress: 'dress',
+          coat: 'coat',
+          headwear: 'headwear',
+          hair: 'front_hair',
+        };
+        const targetRole = roleMap[slot];
+        const instruction =
+          slot === 'headwear'
+            ? `Design and draw ONLY this new headwear/accessory fitted cleanly onto the character's head in exact 1:1 canvas alignment: ${prompt}. REMOVE face, eyes, hair, and body completely. Solid flat #00FF00 chroma green background.`
+            : slot === 'hair'
+            ? `Redesign ONLY the character's front hair bangs & cheek locks in exact 1:1 alignment: ${prompt}. REMOVE face skin, eyes, body, and back hair. Solid flat #00FF00 chroma green background.`
+            : `Redesign ONLY the character's ${slot === 'coat' ? 'outer coat/jacket layer' : 'outfit/dress with extended cylindrical neck plug'} fitted cleanly onto the character's exact torso silhouette and pose: ${prompt}. REMOVE head, face, and hair completely. Solid flat #00FF00 chroma green background.`;
+
+        const res = await regeneratePartApi({
+          sourceImageUrl: model.sourceImageUrl,
+          role: targetRole,
+          landmarks: model.landmarks,
+          customInstruction: instruction,
+        });
+        const [polished] = await postProcessExtractedPartInBrowser(res.part, model.landmarks);
+        const { model: nextModel, itemId } = appendGeneratedWardrobeItem(model, slot, label, polished);
+        setModel(nextModel);
+        setWardrobeState((prev) => ({
+          ...prev,
+          equipped: {
+            ...(nextModel.wardrobe?.defaultEquipped || {}),
+            ...prev.equipped,
+            [slot]: itemId,
+          },
+        }));
+        if (!isBuiltinPresetId(nextModel.id)) {
+          await saveHistoryModel(nextModel).catch(() => {});
+          await refreshHistory();
+        }
+        showToast(fmt(t.toastRegenDone, { name: label }));
+      } catch (err: any) {
+        showToast(err?.message || t.toastRegenFailed);
+      } finally {
+        setAiWardrobeBusy(false);
+      }
+    },
+    [model, refreshHistory, showToast, t.toastRegenDone, t.toastRegenFailed]
+  );
 
   const handleLandmarksChange = (nextLm: AvatarLandmarks) => {
     setModel((curr) => ({ ...curr, landmarks: nextLm }));
@@ -769,6 +1065,27 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => {
+                const st = studioAudioEngine.getState();
+                if (!st.bgmPlaying && st.autoMatchRoom) {
+                  const defaults = resolveRoomAudioDefaults(settings.background, settings.virtualRoom);
+                  void studioAudioEngine.playBgm(defaults.trackId);
+                  if (defaults.ambience !== 'none') studioAudioEngine.setAmbience(defaults.ambience);
+                } else {
+                  studioAudioEngine.toggleBgm();
+                }
+              }}
+              title={t.bgmQuickTooltip}
+              className={`whitespace-nowrap inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                bgmPlaying ? 'mx-chip-cyan' : 'mx-btn-ghost'
+              }`}
+            >
+              <Music className="w-3.5 h-3.5" />
+              {bgmPlaying && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />}
+            </button>
+
+            <button
+              type="button"
               onClick={handleToggleRecord}
               title={isRecording ? t.recordStop : t.recordStart}
               className={`whitespace-nowrap inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
@@ -942,12 +1259,16 @@ export function App() {
             trackingConfig={trackingConfig}
             activeMotion={activeMotion}
             activeStickers={activeStickers}
+            customProps={customProps}
+            selectedPropId={selectedPropId}
+            customBgMedia={customBgMedia}
             isRecording={isRecording}
             blinkSlowMo={blinkSlowMo}
             highlightedPartId={highlightedPartId}
             soloPartId={soloPartId}
             resetCameraTrigger={resetCameraTrigger}
             cleanMode={urlOpts.clean}
+            obsOutMode={urlOpts.obsOut}
             onFpsUpdate={setFps}
             onIdleActChange={setIdleActId}
             onTelemetryUpdate={setTelemetry}
@@ -958,7 +1279,50 @@ export function App() {
                 setTrackingConfig((c) => ({ ...c, audioLipSync: false }));
               }
             }}
-            onHeadPat={() => showToast(t.patReactionToast)}
+            activeDialogue={activeDialogue}
+            onHeadPat={() => {
+              void triggerTeaseLine('head_pat');
+            }}
+            onBodyTease={() => {
+              void triggerTeaseLine('body_tease');
+            }}
+            onCheekReaction={(mood) => {
+              if (mood === 'shy') void triggerTeaseLine('cheek_pinch');
+              else if (mood === 'jito') void triggerTeaseLine('cheek_jito');
+              else if (mood === 'puffed') void triggerTeaseLine('cheek_puffed');
+            }}
+            onSelectProp={setSelectedPropId}
+            onUpdateProp={handleUpdateProp}
+            onObsSyncState={(patch) => {
+              if (patch.modelId && patch.modelId !== model.id) {
+                const matched = BUILTIN_PRESET_MODELS.find((m) => m.id === patch.modelId);
+                if (matched) setModel(matched);
+              }
+              if (
+                patch.background ||
+                patch.lighting ||
+                patch.virtualRoom ||
+                patch.roomLightBlend !== undefined ||
+                patch.showForegroundDesk !== undefined ||
+                patch.bgBlur !== undefined
+              ) {
+                setSettings((s) => ({
+                  ...s,
+                  ...(patch.background ? { background: patch.background } : {}),
+                  ...(patch.lighting ? { lighting: patch.lighting } : {}),
+                  ...(patch.virtualRoom ? { virtualRoom: patch.virtualRoom } : {}),
+                  ...(patch.roomLightBlend !== undefined ? { roomLightBlend: patch.roomLightBlend } : {}),
+                  ...(patch.showForegroundDesk !== undefined ? { showForegroundDesk: patch.showForegroundDesk } : {}),
+                  ...(patch.bgBlur !== undefined ? { bgBlur: patch.bgBlur } : {}),
+                }));
+              }
+              if (patch.stickers) {
+                setActiveStickers(patch.stickers);
+              }
+              if (patch.customProps) {
+                setCustomProps(patch.customProps);
+              }
+            }}
             onLandmarksChange={handleLandmarksChange}
             onMotionComplete={() => setActiveMotion(null)}
           />
@@ -989,6 +1353,15 @@ export function App() {
               </div>
 
               <div className="pointer-events-auto flex items-center gap-1.5 ml-auto">
+                <button
+                  type="button"
+                  title={t.voiceIntroBtn}
+                  onClick={() => void triggerTeaseLine('intro_greeting', true)}
+                  className="mx-glass rounded-full px-2.5 py-1 text-[11px] font-semibold inline-flex items-center gap-1.5 hover:border-[var(--mx-cyan)] transition cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-[var(--mx-cyan)]" />
+                  <span>{t.voiceIntroBtn}</span>
+                </button>
                 {urlOpts.showcase && (
                   <>
                     <button
@@ -1154,6 +1527,18 @@ export function App() {
                 stageRef.current?.calibrateWebcamNeutral();
                 showToast(t.toastCalibratedNeutral);
               }}
+              onToggleWebcamMode={() =>
+                setSettings((s) => ({
+                  ...s,
+                  trackingMode: s.trackingMode === 'webcam' ? 'auto' : 'webcam',
+                }))
+              }
+              onOpenObsPopout={(aspect, bg) => {
+                const win = openObsPopoutWindow({ aspect, bg, modelId: model.id });
+                if (!win) {
+                  showToast('Popup blocked — allow popups for OBS Live Output window.');
+                }
+              }}
               onEquipWardrobe={(slot, itemId) =>
                 setWardrobeState((prev) => ({
                   ...prev,
@@ -1162,6 +1547,31 @@ export function App() {
               }
               onSelectArmPose={(pose) => setWardrobeState((prev) => ({ ...prev, armPose: pose }))}
               onSwitchToSerena={() => handleSelectPreset('preset-serena-lite')}
+              savedLooks={currentModelLooks}
+              customProps={customProps}
+              selectedPropId={selectedPropId}
+              aiWardrobeBusy={aiWardrobeBusy}
+              onChangeRecolorChannel={handleChangeRecolorChannel}
+              onApplyRecolorMap={handleApplyRecolorMap}
+              onSaveCurrentLook={handleSaveCurrentLook}
+              onApplySavedLook={handleApplySavedLook}
+              onDeleteSavedLook={handleDeleteSavedLook}
+              onAddCustomProp={handleAddCustomProp}
+              onSelectProp={setSelectedPropId}
+              onUpdateProp={handleUpdateProp}
+              onRemoveProp={handleRemoveProp}
+              onGenerateAiWardrobe={handleGenerateAiWardrobe}
+              hasCustomBgMedia={Boolean(customBgMedia)}
+              onUploadCustomBgMedia={(media) => {
+                setCustomBgMedia((prev) => {
+                  if (prev?.url?.startsWith('blob:')) URL.revokeObjectURL(prev.url);
+                  return media;
+                });
+                setSettings((s) => ({ ...s, background: 'custom' }));
+              }}
+              onPlayIntro={() => void triggerTeaseLine('intro_greeting', true)}
+              onShowDialogue={(d) => showDialogueTimed(d, 7200)}
+              onToast={showToast}
             />
           </div>
         )}
@@ -1256,6 +1666,18 @@ export function App() {
                     stageRef.current?.calibrateWebcamNeutral();
                     showToast(t.toastCalibratedNeutral);
                   }}
+                  onToggleWebcamMode={() =>
+                    setSettings((s) => ({
+                      ...s,
+                      trackingMode: s.trackingMode === 'webcam' ? 'auto' : 'webcam',
+                    }))
+                  }
+                  onOpenObsPopout={(aspect, bg) => {
+                    const win = openObsPopoutWindow({ aspect, bg, modelId: model.id });
+                    if (!win) {
+                      showToast('Popup blocked — allow popups for OBS Live Output window.');
+                    }
+                  }}
                   onEquipWardrobe={(slot, itemId) =>
                     setWardrobeState((prev) => ({
                       ...prev,
@@ -1264,6 +1686,31 @@ export function App() {
                   }
                   onSelectArmPose={(pose) => setWardrobeState((prev) => ({ ...prev, armPose: pose }))}
                   onSwitchToSerena={() => handleSelectPreset('preset-serena-lite')}
+                  savedLooks={currentModelLooks}
+                  customProps={customProps}
+                  selectedPropId={selectedPropId}
+                  aiWardrobeBusy={aiWardrobeBusy}
+                  onChangeRecolorChannel={handleChangeRecolorChannel}
+                  onApplyRecolorMap={handleApplyRecolorMap}
+                  onSaveCurrentLook={handleSaveCurrentLook}
+                  onApplySavedLook={handleApplySavedLook}
+                  onDeleteSavedLook={handleDeleteSavedLook}
+                  onAddCustomProp={handleAddCustomProp}
+                  onSelectProp={setSelectedPropId}
+                  onUpdateProp={handleUpdateProp}
+                  onRemoveProp={handleRemoveProp}
+                  onGenerateAiWardrobe={handleGenerateAiWardrobe}
+                  hasCustomBgMedia={Boolean(customBgMedia)}
+                  onUploadCustomBgMedia={(media) => {
+                    setCustomBgMedia((prev) => {
+                      if (prev?.url?.startsWith('blob:')) URL.revokeObjectURL(prev.url);
+                      return media;
+                    });
+                    setSettings((s) => ({ ...s, background: 'custom' }));
+                  }}
+                  onPlayIntro={() => void triggerTeaseLine('intro_greeting', true)}
+                  onShowDialogue={(d) => showDialogueTimed(d, 7200)}
+                  onToast={showToast}
                 />
               )}
             </div>
@@ -1301,7 +1748,7 @@ export function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed top-15 left-1/2 -translate-x-1/2 z-50 rounded-full mx-glass-dense px-4 py-1.5 text-xs font-medium text-[var(--mx-text)] border border-[var(--mx-champagne)]/35">
+        <div className="fixed top-[96px] left-1/2 -translate-x-1/2 z-50 rounded-full mx-glass-dense px-4 py-1.5 text-xs font-medium text-[var(--mx-text)] border border-[var(--mx-champagne)]/35 shadow-xl">
           {toast}
         </div>
       )}

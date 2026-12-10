@@ -259,6 +259,10 @@ export interface WardrobeItemOption {
   name: string;
   nameEn?: string;
   swatch?: string;
+  /** Optional miniature preview image URL rendered on visual wardrobe cards */
+  previewUrl?: string;
+  /** Optional matching virtual 3D room for 1-click outfit + stage pairing */
+  recommendedRoom?: VirtualRoomId;
   /** If true, equipping this item forces arm pose to default to prevent coat/arm clipping */
   blocksArmPose?: boolean;
   /** For eye contacts / hair dye: optional HSL tint override */
@@ -357,7 +361,8 @@ export type AttachmentAnchorName =
   | 'cheek_l'
   | 'cheek_r'
   | 'eyes'
-  | 'brow_center';
+  | 'brow_center'
+  | 'body';
 
 export interface AttachmentAnchor {
   /** Normalized canvas X [0..1] after live deformation */
@@ -379,6 +384,37 @@ export type StageStickerId =
   | 'blush_lines'
   | 'cat_ears'
   | 'shades';
+
+export type RecolorChannelId = 'hair' | 'eyeL' | 'eyeR' | 'outfit' | 'accent';
+export type RecolorMap = Partial<Record<RecolorChannelId, HslTint>>;
+
+export type PropPinTarget = 'head_top' | 'temple_l' | 'temple_r' | 'eyes' | 'body' | 'stage';
+
+export interface CustomStageProp {
+  id: string;
+  name: string;
+  imageUrl: string;
+  pinTo: PropPinTarget;
+  /** Offset from anchor in multiples of face width (or normalized stage 0..1 when pinTo === 'stage') */
+  offsetX: number;
+  offsetY: number;
+  /** Size relative to face width (or stage width fraction when pinTo === 'stage') */
+  scale: number;
+  rotationDeg: number;
+  flipX: boolean;
+  visible: boolean;
+  opacity?: number;
+}
+
+export interface SavedLook {
+  id: string;
+  name: string;
+  recolor: RecolorMap;
+  equipped?: Partial<Record<WardrobeSlotId, string>>;
+  armPose?: ArmPoseId;
+  stickers?: StageStickerId[];
+  swatch?: string;
+}
 
 export interface AvatarModel {
   id: string;
@@ -432,10 +468,28 @@ export type MotionId =
   | 'sigh'
   | 'greet_bow'
   | 'look_around';
-export type StageBackground = 'paper' | 'grid' | 'chroma' | 'ink' | 'scene';
+export type StageBackground = 'paper' | 'grid' | 'chroma' | 'ink' | 'scene' | 'room3d' | 'custom';
 export type StageLighting = 'atelier' | 'prism' | 'sunset' | 'moonlight' | 'flat';
+export type VirtualRoomId =
+  | 'cyber_desk'
+  | 'sunset_lofi'
+  | 'sakura_shrine'
+  | 'starry_loft'
+  | 'rainy_cafe'
+  | 'pastel_atelier';
+
+export interface RoomEnvironmentLight {
+  ambientRgb: [number, number, number];
+  ambientStrength: number;
+  rimRgb: [number, number, number];
+  rimStrength: number;
+  rimDir: [number, number];
+}
+
 export type CameraPresetId = 'full' | 'bust' | 'closeup';
 export type TrackingMode = 'auto' | 'cursor' | 'webcam' | 'manual';
+
+export type StageAspectGuide = 'free' | '16:9' | '9:16';
 
 export interface ViewerSettings {
   trackingMode: TrackingMode;
@@ -448,7 +502,12 @@ export interface ViewerSettings {
   editLandmarks: boolean;
   background: StageBackground;
   lighting?: StageLighting;
+  virtualRoom?: VirtualRoomId;
+  roomLightBlend?: number;
+  showForegroundDesk?: boolean;
+  bgBlur?: number;
   showDirectorFrame?: boolean;
+  aspectGuide?: StageAspectGuide;
   animePassesEnabled: boolean;
 }
 
@@ -509,8 +568,20 @@ export interface TrackingTelemetry {
   jawOpen: number;
   eyeBlinkL: number;
   eyeBlinkR: number;
+  /** Normalized 6DoF head translation delta from calibrated center (-1..1) */
+  posX?: number;
+  posY?: number;
+  posZ?: number;
+  /** True when user stepped away and AFK sleep pose is active */
+  isAfk?: boolean;
+  afkWeight?: number;
+  /** Active vowel detected by 5-vowel hybrid lip-sync */
+  activeVowel?: VowelId;
+  lipSyncSource?: 'camera' | 'mic' | 'hybrid';
   error?: string;
 }
+
+export type TrackingPresetId = 'natural' | 'expressive' | 'steady';
 
 export interface FaceTrackingConfig {
   mirror: boolean;
@@ -520,6 +591,24 @@ export interface FaceTrackingConfig {
   eyeSensitivity: number;
   mouthSensitivity: number;
   audioLipSync: boolean;
+  /** Selected webcam videoinput deviceId (empty = system default) */
+  videoDeviceId?: string;
+  /** Selected microphone audioinput deviceId (empty = system default) */
+  audioDeviceId?: string;
+  /** One-click VTuber feel preset */
+  preset?: TrackingPresetId;
+  /** Fuse webcam smile/pucker with 4 KB FFT mic 5-vowel openness/formants (default true) */
+  hybridLipSync?: boolean;
+  /** Enable 6DoF head lean-in zoom & lateral sway parallax (default true) */
+  positionParallax?: boolean;
+  /** Smoothly enter sleeping AFK pose when no face is detected for >2.8s (default true) */
+  autoAfkSleep?: boolean;
+  /** Boost eye sparkles & cheek blush on big smiles / puff cheeks (default true) */
+  autoEmotionBoost?: boolean;
+  /** Subtle neutral deadzone 0..0.15 to eliminate micro-jitter */
+  deadzone?: number;
+  invertYaw?: boolean;
+  invertPitch?: boolean;
 }
 
 export type HistorySourceType = 'created' | 'imported' | 'preset';
