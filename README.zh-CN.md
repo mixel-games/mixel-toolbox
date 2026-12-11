@@ -28,6 +28,12 @@
 
 ---
 
+## Mixel 桌宠 Lite
+
+打开 [Live2D Studio](https://mixel.games/zh-cn/tools/live2d)，下载 Windows x64 **v0.1.2 未签名预览版**，并将角色导出为 `.mixelpet` 文件。用桌宠 Lite 打开角色文件，即可在透明置顶浮窗显示角色。
+
+从托盘或右键菜单打开 **衣柜**。服装会即时应用，并按角色保存。拖动角色可移动浮窗，悬停可触发短动作，也可从托盘切换鼠标穿透。当前预览安装包适用于 Windows x64。
+
 ## 在线免费体验（零配置 · 无需自带 API Key）
 
 直接在 **[Mixel 官方平台](https://mixel.games/zh-cn)** 打开在线版 **Mixel Live2D Studio** 或免登录互动角色卡片：

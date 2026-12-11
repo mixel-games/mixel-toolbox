@@ -28,6 +28,12 @@
 
 ---
 
+## Mixel Desktop Pet Lite
+
+[Live2D Studio](https://mixel.games/ko/tools/live2d)에서 Windows x64용 **v0.1.2 서명되지 않은 미리 보기**를 다운로드할 수 있습니다. 캐릭터를 `.mixelpet` 파일로 내보내고 Desktop Pet Lite에서 열면 투명한 항상 위 창에 표시됩니다.
+
+트레이 또는 우클릭 메뉴의 **Wardrobe…**에서 의상을 바꾸면 즉시 적용되고 캐릭터별로 저장됩니다. 캐릭터를 드래그해 창을 옮기거나 마우스를 올려 짧은 반응을 볼 수 있습니다. 클릭 통과는 트레이에서 전환할 수 있습니다.
+
 ## 설치 없이 무료로 바로 체험하기 (API 키 불필요)
 
 로컬 설치 없이 **[Mixel 공식 플랫폼](https://mixel.games/ko)**에서 지금 바로 **Mixel Live2D Studio**와 로그인 없는 인터랙티브 캐릭터 쇼케이스를 체험해 보세요:

@@ -28,6 +28,12 @@
 
 ---
 
+## Mixel Desktop Pet Lite
+
+[Open Live2D Studio](https://mixel.games/tools/live2d) to download the Windows x64 **v0.1.2 unsigned preview** and export your character as a `.mixelpet` file. Open that file with Desktop Pet Lite to display the character in a transparent, always-on-top window.
+
+Use the tray or right-click menu to open **Wardrobe…**. Outfit changes show immediately and are saved per character. Drag the character to move the window, hover to trigger a short reaction, or toggle click-through from the tray. The preview installer is available for Windows x64.
+
 ## Try Online Free (Zero Setup · Zero API Key Required)
 
 Launch **Mixel Live2D Studio** or play with zero-login interactive character cards directly in your browser on **[Mixel](https://mixel.games)**:
